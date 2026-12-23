@@ -24,7 +24,9 @@ interface ProfileResponse {
   };
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000'
+).replace(/\/$/, '');
 
 const dashboardRoutes: Record<UserRole, string> = {
   admin: '/dashboard/admin',
@@ -34,6 +36,40 @@ const dashboardRoutes: Record<UserRole, string> = {
 
 function isUserRole(role: unknown): role is UserRole {
   return role === 'admin' || role === 'seller' || role === 'buyer';
+}
+
+function getSafeCallbackURL(): string | null {
+  const requestedURL = new URLSearchParams(
+    window.location.search,
+  ).get('callbackURL');
+
+  if (
+    !requestedURL ||
+    !requestedURL.startsWith('/') ||
+    requestedURL.startsWith('//') ||
+    requestedURL.startsWith('/\\')
+  ) {
+    return null;
+  }
+
+  try {
+    const resolvedURL = new URL(
+      requestedURL,
+      window.location.origin,
+    );
+
+    if (resolvedURL.origin !== window.location.origin) {
+      return null;
+    }
+
+    return (
+      resolvedURL.pathname +
+      resolvedURL.search +
+      resolvedURL.hash
+    );
+  } catch {
+    return null;
+  }
 }
 
 export default function LoginForm() {
@@ -75,14 +111,17 @@ export default function LoginForm() {
       }
 
       // Step 2: Ask the Express backend for the verified user role.
-      const profileResponse = await fetch(`${API_BASE_URL}/api/users/me`, {
-        method: 'GET',
-        credentials: 'include',
-        cache: 'no-store',
-        headers: {
-          Accept: 'application/json',
+      const profileResponse = await fetch(
+        `${API_BASE_URL}/api/users/me`,
+        {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: {
+            Accept: 'application/json',
+          },
         },
-      });
+      );
 
       const profileData = (await profileResponse
         .json()
@@ -122,17 +161,19 @@ export default function LoginForm() {
         );
       }
 
-      // Step 4: Notify the shared Navbar that authentication has changed.
-      // SiteHeader listens for this event and reloads the verified user.
+      // Step 4: Notify shared Navbar and Cart state.
       window.dispatchEvent(new Event('pixelmart:auth-changed'));
 
-      // Step 5: Redirect to the correct role dashboard.
+      // Step 5: Return to the requested internal page when valid.
+      const callbackURL = getSafeCallbackURL();
+      const destination = callbackURL ?? dashboardRoutes[role];
+
       setNotice({
         type: 'success',
         message: 'Login successful. Redirecting...',
       });
 
-      router.replace(dashboardRoutes[role]);
+      router.replace(destination);
       router.refresh();
     } catch (error) {
       setNotice({

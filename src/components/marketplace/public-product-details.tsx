@@ -1,7 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
+
+import { useCart } from '../cart/cart-provider';
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000'
@@ -181,6 +185,14 @@ export default function PublicProductDetails({
 }: {
   productId: string;
 }) {
+  const router = useRouter();
+
+  const {
+    accountRole,
+    accountChecked,
+    addItem,
+  } = useCart();
+
   const [product, setProduct] = useState<PublicProduct | null>(null);
 
   const [status, setStatus] = useState<PageStatus>('loading');
@@ -190,6 +202,8 @@ export default function PublicProductDetails({
   const [selectedImage, setSelectedImage] = useState('');
 
   const [reloadKey, setReloadKey] = useState(0);
+
+  const [addingToCart, setAddingToCart] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -275,6 +289,56 @@ export default function PublicProductDetails({
         onRetry={() => setReloadKey((current) => current + 1)}
       />
     );
+  }
+
+  // The Product is guaranteed to exist after the loading/error checks.
+  const currentProduct = product;
+
+  // Add the current Product to the authenticated Buyer's Cart.
+  async function handleAddToCart() {
+    // Avoid sending a request before account verification finishes.
+    if (!accountChecked) {
+      toast.info('Checking your account. Please try again in a moment.');
+      return;
+    }
+
+    // Guests must sign in before adding a Product.
+    // The Login page will return them to this Product Details page.
+    if (!accountRole) {
+      const callbackURL = `/products/${encodeURIComponent(productId)}`;
+
+      router.push(
+        `/login?callbackURL=${encodeURIComponent(callbackURL)}`,
+      );
+
+      return;
+    }
+
+    // Only Buyers can use the Shopping Cart.
+    if (accountRole !== 'buyer') {
+      toast.error('Only Buyer accounts can add products to the cart.');
+      return;
+    }
+
+    try {
+      setAddingToCart(true);
+
+      const added = await addItem(currentProduct.id);
+
+      if (added) {
+        toast.success(`${currentProduct.name} added to your cart.`);
+      } else {
+        toast.info('This product is already in your cart.');
+      }
+    } catch (caughtError) {
+      toast.error(
+        caughtError instanceof Error
+          ? caughtError.message
+          : 'Unable to add this product to your cart.',
+      );
+    } finally {
+      setAddingToCart(false);
+    }
   }
 
   const currentPrice =
@@ -491,7 +555,8 @@ export default function PublicProductDetails({
 
                 {hasDiscount && (
                   <p className="mt-2 text-xs font-semibold text-emerald-700">
-                    You save {formatCurrency(
+                    You save{' '}
+                    {formatCurrency(
                       product.regularPrice - product.discountPrice!,
                     )}{' '}
                     on this product.
@@ -512,16 +577,18 @@ export default function PublicProductDetails({
 
                 <button
                   type="button"
-                  disabled
-                  className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-white px-6 py-4 text-sm font-bold text-slate-500 opacity-60"
-                  title="Cart functionality will be available in a later update."
+                  onClick={() => void handleAddToCart()}
+                  disabled={addingToCart}
+                  className="w-full rounded-xl border border-teal-500 bg-white px-6 py-4 text-sm font-bold text-teal-800 transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Add to Cart — Coming Soon
+                  {addingToCart
+                    ? 'Adding to Cart...'
+                    : 'Add to Cart'}
                 </button>
 
                 <p className="text-center text-xs leading-6 text-slate-400">
-                  Purchasing and checkout will be enabled in the next
-                  marketplace development phase.
+                  Add this digital product to your cart. Secure checkout
+                  and payment will be available in a later phase.
                 </p>
               </div>
             </div>

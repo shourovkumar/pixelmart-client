@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 
+import { useCart } from '../cart/cart-provider';
 import { signOut } from '../../lib/auth-client';
 
 type UserRole = 'admin' | 'seller' | 'buyer';
@@ -26,7 +28,9 @@ interface ProfileResponse {
   };
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000'
+).replace(/\/$/, '');
 
 const dashboardRoutes: Record<UserRole, string> = {
   admin: '/dashboard/admin',
@@ -40,18 +44,17 @@ function isUserRole(role: unknown): role is UserRole {
 
 export default function SiteHeader() {
   const router = useRouter();
+  const { itemCount } = useCart();
 
   const [user, setUser] = useState<NavUser | null>(null);
   const [accountChecked, setAccountChecked] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // Load or refresh the authenticated user.
   useEffect(() => {
     let activeController: AbortController | null = null;
 
     async function loadUser() {
-      // Cancel an older request to avoid stale authentication results.
       activeController?.abort();
 
       const controller = new AbortController();
@@ -104,10 +107,8 @@ export default function SiteHeader() {
       }
     }
 
-    // Initial authentication check.
     void loadUser();
 
-    // Re-check authentication whenever Login or Logout changes the session.
     function handleAuthChanged() {
       void loadUser();
     }
@@ -140,10 +141,15 @@ export default function SiteHeader() {
       setUser(null);
       setMenuOpen(false);
 
+      // Refresh the shared Cart and account state after logout.
+      window.dispatchEvent(new Event('pixelmart:auth-changed'));
+
+      toast.success('You have signed out successfully.');
+
       router.replace('/');
       router.refresh();
     } catch (error) {
-      window.alert(
+      toast.error(
         error instanceof Error
           ? error.message
           : 'Unable to log out. Please try again.',
@@ -211,6 +217,22 @@ export default function SiteHeader() {
 
         {/* Desktop Account Actions */}
         <div className="hidden items-center gap-3 lg:flex">
+          {/* Shopping Cart */}
+          <Link
+            href="/cart"
+            aria-label="Open shopping cart"
+            className="relative inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold text-[#101b32] transition hover:border-teal-300 hover:bg-teal-50"
+          >
+            <span aria-hidden="true">🛒</span>
+            <span>Cart</span>
+
+            {user?.role === 'buyer' && itemCount > 0 && (
+              <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-teal-500 px-1.5 text-[10px] font-extrabold text-[#101b32]">
+                {itemCount > 99 ? '99+' : itemCount}
+              </span>
+            )}
+          </Link>
+
           {!accountChecked ? (
             <div className="h-9 w-32 animate-pulse rounded-xl bg-slate-100" />
           ) : user ? (
@@ -286,6 +308,20 @@ export default function SiteHeader() {
                 {link.label}
               </Link>
             ))}
+
+            <Link
+              href="/cart"
+              onClick={closeMenu}
+              className="flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold text-[#101b32] transition hover:bg-teal-50 hover:text-teal-700"
+            >
+              <span>Shopping Cart</span>
+
+              {user?.role === 'buyer' && itemCount > 0 && (
+                <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-teal-500 px-1.5 text-[10px] font-extrabold text-[#101b32]">
+                  {itemCount > 99 ? '99+' : itemCount}
+                </span>
+              )}
+            </Link>
           </nav>
 
           <div className="mt-4 border-t border-slate-100 pt-4">
