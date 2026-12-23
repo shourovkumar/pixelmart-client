@@ -90,9 +90,13 @@ export default function LoginForm() {
 
       if (!profileResponse.ok) {
         const errorMessage =
-          profileData?.message || 'Unable to verify your account. Please try again.';
+          profileData?.message ||
+          'Unable to verify your account. Please try again.';
 
-        if (profileResponse.status === 401 || profileResponse.status === 403) {
+        if (
+          profileResponse.status === 401 ||
+          profileResponse.status === 403
+        ) {
           try {
             await signOut();
           } catch {
@@ -113,10 +117,16 @@ export default function LoginForm() {
           // Ignore cleanup failure.
         }
 
-        throw new Error('Your account has an invalid role. Please contact support.');
+        throw new Error(
+          'Your account has an invalid role. Please contact support.',
+        );
       }
 
-      // Step 4: Redirect to the correct role dashboard.
+      // Step 4: Notify the shared Navbar that authentication has changed.
+      // SiteHeader listens for this event and reloads the verified user.
+      window.dispatchEvent(new Event('pixelmart:auth-changed'));
+
+      // Step 5: Redirect to the correct role dashboard.
       setNotice({
         type: 'success',
         message: 'Login successful. Redirecting...',
@@ -127,7 +137,10 @@ export default function LoginForm() {
     } catch (error) {
       setNotice({
         type: 'error',
-        message: error instanceof Error ? error.message : 'Unable to sign in. Please try again.',
+        message:
+          error instanceof Error
+            ? error.message
+            : 'Unable to sign in. Please try again.',
       });
     } finally {
       setLoading(false);
@@ -161,7 +174,10 @@ export default function LoginForm() {
 
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <label htmlFor="email" className="text-sm font-semibold text-slate-700">
+          <label
+            htmlFor="email"
+            className="text-sm font-semibold text-slate-700"
+          >
             Email address
           </label>
 
@@ -171,7 +187,7 @@ export default function LoginForm() {
             autoComplete="email"
             placeholder="you@example.com"
             value={email}
-            onChange={event => setEmail(event.target.value)}
+            onChange={(event) => setEmail(event.target.value)}
             className={inputClass}
             required
             disabled={loading}
@@ -179,7 +195,10 @@ export default function LoginForm() {
         </div>
 
         <div>
-          <label htmlFor="password" className="text-sm font-semibold text-slate-700">
+          <label
+            htmlFor="password"
+            className="text-sm font-semibold text-slate-700"
+          >
             Password
           </label>
 
@@ -190,7 +209,7 @@ export default function LoginForm() {
               autoComplete="current-password"
               placeholder="Enter your password"
               value={password}
-              onChange={event => setPassword(event.target.value)}
+              onChange={(event) => setPassword(event.target.value)}
               className={`${inputClass} pr-20`}
               required
               disabled={loading}

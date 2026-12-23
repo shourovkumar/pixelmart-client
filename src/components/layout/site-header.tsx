@@ -46,10 +46,19 @@ export default function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
+  // Load or refresh the authenticated user.
   useEffect(() => {
-    const controller = new AbortController();
+    let activeController: AbortController | null = null;
 
     async function loadUser() {
+      // Cancel an older request to avoid stale authentication results.
+      activeController?.abort();
+
+      const controller = new AbortController();
+      activeController = controller;
+
+      setAccountChecked(false);
+
       try {
         const response = await fetch(`${API_BASE_URL}/api/users/me`, {
           method: 'GET',
@@ -67,7 +76,6 @@ export default function SiteHeader() {
         }
 
         const payload = (await response.json()) as ProfileResponse;
-
         const profile = payload.data?.user;
 
         if (!profile || !isUserRole(profile.role)) {
@@ -81,7 +89,10 @@ export default function SiteHeader() {
           role: profile.role,
         });
       } catch (error) {
-        if (error instanceof Error && error.name === 'AbortError') {
+        if (
+          error instanceof Error &&
+          error.name === 'AbortError'
+        ) {
           return;
         }
 
@@ -93,9 +104,27 @@ export default function SiteHeader() {
       }
     }
 
+    // Initial authentication check.
     void loadUser();
 
-    return () => controller.abort();
+    // Re-check authentication whenever Login or Logout changes the session.
+    function handleAuthChanged() {
+      void loadUser();
+    }
+
+    window.addEventListener(
+      'pixelmart:auth-changed',
+      handleAuthChanged,
+    );
+
+    return () => {
+      window.removeEventListener(
+        'pixelmart:auth-changed',
+        handleAuthChanged,
+      );
+
+      activeController?.abort();
+    };
   }, []);
 
   async function handleLogout() {
@@ -114,7 +143,11 @@ export default function SiteHeader() {
       router.replace('/');
       router.refresh();
     } catch (error) {
-      window.alert(error instanceof Error ? error.message : 'Unable to log out. Please try again.');
+      window.alert(
+        error instanceof Error
+          ? error.message
+          : 'Unable to log out. Please try again.',
+      );
     } finally {
       setLoggingOut(false);
     }
@@ -141,13 +174,19 @@ export default function SiteHeader() {
             Discover exceptional digital assets. Create without limits.
           </p>
 
-          <p className="font-medium text-teal-300">Built for creators. Designed for discovery.</p>
+          <p className="font-medium text-teal-300">
+            Built for creators. Designed for discovery.
+          </p>
         </div>
       </div>
 
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
         {/* Logo */}
-        <Link href="/" className="flex shrink-0 items-center gap-3" onClick={closeMenu}>
+        <Link
+          href="/"
+          className="flex shrink-0 items-center gap-3"
+          onClick={closeMenu}
+        >
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-400 text-xl font-black text-[#101b32] shadow-sm">
             P
           </span>
@@ -159,7 +198,7 @@ export default function SiteHeader() {
 
         {/* Desktop Navigation */}
         <nav className="hidden items-center gap-7 lg:flex">
-          {navigationLinks.map(link => (
+          {navigationLinks.map((link) => (
             <Link
               key={link.label}
               href={link.href}
@@ -177,9 +216,13 @@ export default function SiteHeader() {
           ) : user ? (
             <>
               <div className="mr-1 hidden text-right xl:block">
-                <p className="text-xs font-semibold text-slate-800">{user.name}</p>
+                <p className="text-xs font-semibold text-slate-800">
+                  {user.name}
+                </p>
 
-                <p className="text-[10px] capitalize text-slate-400">{user.role} account</p>
+                <p className="text-[10px] capitalize text-slate-400">
+                  {user.role} account
+                </p>
               </div>
 
               <Link
@@ -233,7 +276,7 @@ export default function SiteHeader() {
       {menuOpen && (
         <div className="border-t border-slate-100 bg-white px-4 py-5 lg:hidden">
           <nav className="flex flex-col gap-1">
-            {navigationLinks.map(link => (
+            {navigationLinks.map((link) => (
               <Link
                 key={link.label}
                 href={link.href}
@@ -251,8 +294,12 @@ export default function SiteHeader() {
             ) : user ? (
               <div className="space-y-3">
                 <div className="px-3">
-                  <p className="text-sm font-semibold text-slate-900">{user.name}</p>
-                  <p className="text-xs capitalize text-slate-500">{user.role}</p>
+                  <p className="text-sm font-semibold text-slate-900">
+                    {user.name}
+                  </p>
+                  <p className="text-xs capitalize text-slate-500">
+                    {user.role}
+                  </p>
                 </div>
 
                 <Link
