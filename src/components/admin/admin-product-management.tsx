@@ -197,6 +197,11 @@ export default function AdminProductManagement() {
   const [rejectReason, setRejectReason] = useState('');
   const [rejectSubmitting, setRejectSubmitting] = useState(false);
 
+  // Custom archive confirmation modal.
+  const [archiveTarget, setArchiveTarget] =
+    useState<ProductActionTarget | null>(null);
+  const [archiveSubmitting, setArchiveSubmitting] = useState(false);
+
   // Load products whenever the active filters or page changes.
   useEffect(() => {
     const controller = new AbortController();
@@ -354,6 +359,7 @@ export default function AdminProductManagement() {
   ) {
     setDetailsOpen(false);
     setRejectTarget(null);
+    setArchiveTarget(null);
 
     setApproveTarget({
       id: product.id,
@@ -364,7 +370,7 @@ export default function AdminProductManagement() {
     setNotice('');
   }
 
-  // Perform the approval only after the Admin confirms in the custom modal.
+  // Perform approval after Admin confirmation.
   async function handleApproveConfirm() {
     if (!approveTarget || approveSubmitting) {
       return;
@@ -425,11 +431,13 @@ export default function AdminProductManagement() {
     }
   }
 
+  // Open the rejection modal.
   function openRejectDialog(
     product: AdminProduct | AdminProductDetails,
   ) {
     setDetailsOpen(false);
     setApproveTarget(null);
+    setArchiveTarget(null);
 
     setRejectTarget({
       id: product.id,
@@ -440,6 +448,7 @@ export default function AdminProductManagement() {
     setActionError('');
   }
 
+  // Submit the rejection reason.
   async function handleRejectSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -514,6 +523,96 @@ export default function AdminProductManagement() {
     }
   }
 
+  // Open the custom archive confirmation modal.
+  function openArchiveDialog(
+    product: AdminProduct | AdminProductDetails,
+  ) {
+    if (
+      product.status !== 'approved' &&
+      product.status !== 'rejected'
+    ) {
+      toast.error('This product cannot be archived', {
+        description: 'Only approved or rejected products can be archived.',
+      });
+      return;
+    }
+
+    setApproveTarget(null);
+    setRejectTarget(null);
+
+    setArchiveTarget({
+      id: product.id,
+      name: product.name,
+    });
+
+    setActionError('');
+    setNotice('');
+  }
+
+  // Archive the product only after Admin confirmation.
+  async function handleArchiveConfirm() {
+    if (!archiveTarget || archiveSubmitting) {
+      return;
+    }
+
+    const target = archiveTarget;
+
+    setArchiveSubmitting(true);
+    setActionId(target.id);
+    setActionError('');
+    setNotice('');
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/admin/products/${target.id}/archive`,
+        {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: {
+            Accept: 'application/json',
+          },
+        },
+      );
+
+      const result =
+        (await response.json()) as ApiResponse<{
+          product: AdminProduct;
+        }>;
+
+      if (!response.ok || !result.success || !result.data?.product) {
+        throw new Error(result.message || 'Unable to archive product.');
+      }
+
+      setNotice(`"${target.name}" was archived successfully.`);
+
+      toast.success('Product archived', {
+        description: `"${target.name}" has been moved to Archived products.`,
+      });
+
+      setArchiveTarget(null);
+      setDetailsOpen(false);
+      setSelectedProduct(null);
+      setDownloadUrl('');
+      setDownloadExpiry(0);
+
+      setReloadKey((current) => current + 1);
+    } catch (caughtError) {
+      const message =
+        caughtError instanceof Error
+          ? caughtError.message
+          : 'Unable to archive product.';
+
+      setActionError(message);
+
+      toast.error('Product archiving failed', {
+        description: message,
+      });
+    } finally {
+      setArchiveSubmitting(false);
+      setActionId(null);
+    }
+  }
+
   return (
     <section className="space-y-6">
       {/* Page heading */}
@@ -553,7 +652,7 @@ export default function AdminProductManagement() {
         </div>
       )}
 
-      {actionError && !rejectTarget && !approveTarget && (
+      {actionError && !rejectTarget && !approveTarget && !archiveTarget && (
         <div
           role="alert"
           className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
@@ -711,7 +810,7 @@ export default function AdminProductManagement() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] border-collapse text-left">
+            <table className="w-full min-w-[900px] border-collapse text-left">
               <thead className="bg-slate-50">
                 <tr className="text-xs uppercase tracking-wide text-slate-500">
                   <th className="px-5 py-4 font-semibold">Product</th>
@@ -820,6 +919,18 @@ export default function AdminProductManagement() {
                               Reject
                             </button>
                           </>
+                        )}
+
+                        {(product.status === 'approved' ||
+                          product.status === 'rejected') && (
+                          <button
+                            type="button"
+                            onClick={() => openArchiveDialog(product)}
+                            disabled={actionId === product.id}
+                            className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {actionId === product.id ? '...' : 'Archive'}
+                          </button>
                         )}
                       </div>
                     </td>
@@ -1097,6 +1208,19 @@ export default function AdminProductManagement() {
                     </button>
                   </div>
                 )}
+
+                {(selectedProduct.status === 'approved' ||
+                  selectedProduct.status === 'rejected') && (
+                  <div className="flex justify-end border-t border-slate-100 pt-5">
+                    <button
+                      type="button"
+                      onClick={() => openArchiveDialog(selectedProduct)}
+                      className="rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:border-slate-400 hover:bg-slate-100"
+                    >
+                      Archive Product
+                    </button>
+                  </div>
+                )}
               </div>
             ) : null}
           </section>
@@ -1196,6 +1320,110 @@ export default function AdminProductManagement() {
         </div>
       )}
 
+      {/* Custom archive confirmation modal */}
+      {archiveTarget && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="archive-product-title"
+            aria-describedby="archive-product-description"
+            className="w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+          >
+            <div className="p-6 sm:p-7">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-700">
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-6 w-6"
+                  aria-hidden="true"
+                >
+                  <path d="M3 7h18" />
+                  <path d="M5 7v13h14V7" />
+                  <path d="M4 4h16v3H4z" />
+                  <path d="M9 12h6" />
+                </svg>
+              </div>
+
+              <p className="mt-5 text-xs font-bold uppercase tracking-[0.16em] text-slate-500">
+                Product management
+              </p>
+
+              <h2
+                id="archive-product-title"
+                className="mt-2 text-xl font-bold tracking-tight text-slate-900"
+              >
+                Archive Product?
+              </h2>
+
+              <p
+                id="archive-product-description"
+                className="mt-2 text-sm leading-6 text-slate-500"
+              >
+                This product will be moved to the archived collection and
+                will no longer remain in its current status.
+              </p>
+
+              <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                  Product
+                </p>
+
+                <p className="mt-2 break-words text-sm font-bold text-slate-900">
+                  {archiveTarget.name}
+                </p>
+              </div>
+
+              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                <p className="text-xs leading-5 text-amber-800">
+                  The product record and uploaded file will be preserved.
+                  You can find the product later using the Archived filter.
+                </p>
+              </div>
+
+              {actionError && (
+                <div
+                  role="alert"
+                  className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                >
+                  {actionError}
+                </div>
+              )}
+
+              <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setArchiveTarget(null);
+                    setActionError('');
+                  }}
+                  disabled={archiveSubmitting}
+                  className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void handleArchiveConfirm()}
+                  disabled={archiveSubmitting}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-800 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {archiveSubmitting && (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                  )}
+                  {archiveSubmitting ? 'Archiving...' : 'Confirm Archive'}
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
       {/* Reject product modal */}
       {rejectTarget && (
         <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
@@ -1281,7 +1509,7 @@ export default function AdminProductManagement() {
                     rejectReason.trim().length < 10 ||
                     rejectReason.trim().length > 500
                   }
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {rejectSubmitting && (
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
