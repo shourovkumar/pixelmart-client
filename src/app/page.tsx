@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import HomeProductGrid from '../components/marketplace/home-product-grid';
+
 const categories = [
   {
     name: 'Website Templates',
@@ -62,7 +64,8 @@ const benefits = [
     number: '01',
     icon: '◇',
     title: 'Discover Quality Assets',
-    description: 'Explore a marketplace designed to make finding useful digital resources easier.',
+    description:
+      'Explore a marketplace designed to make finding useful digital resources easier.',
   },
   {
     number: '02',
@@ -75,13 +78,15 @@ const benefits = [
     number: '03',
     icon: '↓',
     title: 'Instant Downloads',
-    description: 'Access your purchased digital products through your personal buyer workspace.',
+    description:
+      'Access your purchased digital products through your personal buyer workspace.',
   },
   {
     number: '04',
     icon: '✳',
     title: 'Creator Friendly',
-    description: 'Independent creators can showcase their work and manage their digital products.',
+    description:
+      'Independent creators can showcase their work and manage their digital products.',
   },
 ];
 
@@ -89,17 +94,20 @@ const steps = [
   {
     number: '01',
     title: 'Discover',
-    description: 'Browse different categories and find digital resources that fit your needs.',
+    description:
+      'Browse different categories and find digital resources that fit your needs.',
   },
   {
     number: '02',
     title: 'Choose',
-    description: 'Review product information, creator details and available previews.',
+    description:
+      'Review product information, creator details and available previews.',
   },
   {
     number: '03',
     title: 'Create',
-    description: 'Use your digital assets to bring your ideas and projects to life.',
+    description:
+      'Use your digital assets to bring your ideas and projects to life.',
   },
 ];
 
@@ -109,36 +117,23 @@ interface SectionHeadingProps {
   description: string;
 }
 
-function SectionHeading({ eyebrow, title, description }: SectionHeadingProps) {
+function SectionHeading({
+  eyebrow,
+  title,
+  description,
+}: SectionHeadingProps) {
   return (
     <div className="max-w-2xl">
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal-700">{eyebrow}</p>
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal-700">
+        {eyebrow}
+      </p>
 
-      <h2 className="mt-3 text-3xl font-bold tracking-tight text-[#101b32] sm:text-4xl">{title}</h2>
+      <h2 className="mt-3 text-3xl font-bold tracking-tight text-[#101b32] sm:text-4xl">
+        {title}
+      </h2>
 
-      <p className="mt-4 text-sm leading-7 text-slate-500 sm:text-base">{description}</p>
-    </div>
-  );
-}
-
-interface EmptyMarketplaceStateProps {
-  title: string;
-  description: string;
-}
-
-function EmptyMarketplaceState({ title, description }: EmptyMarketplaceStateProps) {
-  return (
-    <div className="flex flex-col items-center rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center sm:py-16">
-      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-2xl text-teal-700">
-        ✳
-      </div>
-
-      <h3 className="mt-5 text-lg font-bold text-[#101b32]">{title}</h3>
-
-      <p className="mt-2 max-w-md text-sm leading-7 text-slate-500">{description}</p>
-
-      <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-teal-700">
-        More to discover soon
+      <p className="mt-4 text-sm leading-7 text-slate-500 sm:text-base">
+        {description}
       </p>
     </div>
   );
@@ -157,6 +152,7 @@ export default function Home() {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-teal-300/25 bg-teal-300/10 px-4 py-2">
               <span className="h-2 w-2 rounded-full bg-teal-400" />
+
               <span className="text-xs font-semibold tracking-wide text-teal-200">
                 Your creative journey starts here
               </span>
@@ -171,8 +167,9 @@ export default function Home() {
             </h1>
 
             <p className="mt-7 max-w-xl text-base leading-8 text-slate-300 sm:text-lg">
-              Discover website templates, UI kits, source code, graphics and creative resources.
-              Everything you need to build your next great project.
+              Discover website templates, UI kits, source code, graphics and
+              creative resources. Everything you need to build your next great
+              project.
             </p>
 
             {/* Search */}
@@ -182,7 +179,10 @@ export default function Home() {
               className="mt-9 flex max-w-xl flex-col gap-3 rounded-2xl bg-white p-2 shadow-2xl shadow-black/20 sm:flex-row"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3 px-3">
-                <span className="text-xl text-slate-400" aria-hidden="true">
+                <span
+                  className="text-xl text-slate-400"
+                  aria-hidden="true"
+                >
                   ⌕
                 </span>
 
@@ -206,7 +206,12 @@ export default function Home() {
             <div className="mt-7 flex flex-wrap items-center gap-3 text-xs text-slate-400">
               <span>Explore:</span>
 
-              {['Website Templates', 'UI Kits', 'Graphics', 'Source Code'].map(item => (
+              {[
+                'Website Templates',
+                'UI Kits',
+                'Graphics',
+                'Source Code',
+              ].map((item) => (
                 <Link
                   key={item}
                   href={`/products?search=${encodeURIComponent(item)}`}
@@ -225,8 +230,12 @@ export default function Home() {
             <div className="relative rounded-[32px] border border-white/10 bg-white/[0.06] p-4 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-6">
               <div className="flex items-center justify-between border-b border-white/10 pb-5">
                 <div>
-                  <p className="text-xs font-semibold text-teal-300">PIXELMART COLLECTION</p>
-                  <h2 className="mt-1 text-lg font-bold">Creative Resources</h2>
+                  <p className="text-xs font-semibold text-teal-300">
+                    PIXELMART COLLECTION
+                  </p>
+                  <h2 className="mt-1 text-lg font-bold">
+                    Creative Resources
+                  </h2>
                 </div>
 
                 <span className="rounded-xl bg-teal-400/15 px-3 py-2 text-xs font-bold text-teal-300">
@@ -239,39 +248,59 @@ export default function Home() {
                   <div className="flex h-28 items-center justify-center rounded-xl bg-gradient-to-br from-blue-400 to-indigo-600 text-4xl font-bold text-white shadow-lg sm:h-36">
                     UI
                   </div>
-                  <p className="mt-4 text-sm font-bold">Interface Design</p>
-                  <p className="mt-1 text-xs text-blue-800/70">UI Kits & Components</p>
+                  <p className="mt-4 text-sm font-bold">
+                    Interface Design
+                  </p>
+                  <p className="mt-1 text-xs text-blue-800/70">
+                    UI Kits & Components
+                  </p>
                 </div>
 
                 <div className="mt-7 overflow-hidden rounded-2xl bg-[#ccfbf1] p-4 text-teal-900 sm:p-5">
                   <div className="flex h-28 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-emerald-700 text-4xl font-bold text-white shadow-lg sm:h-36">
                     {'</>'}
                   </div>
-                  <p className="mt-4 text-sm font-bold">Web Development</p>
-                  <p className="mt-1 text-xs text-teal-800/70">Templates & Code</p>
+                  <p className="mt-4 text-sm font-bold">
+                    Web Development
+                  </p>
+                  <p className="mt-1 text-xs text-teal-800/70">
+                    Templates & Code
+                  </p>
                 </div>
 
                 <div className="overflow-hidden rounded-2xl bg-[#fce7f3] p-4 text-pink-900 sm:p-5">
                   <div className="flex h-28 items-center justify-center rounded-xl bg-gradient-to-br from-pink-400 to-rose-600 text-5xl text-white shadow-lg sm:h-36">
                     ✳
                   </div>
-                  <p className="mt-4 text-sm font-bold">Visual Creativity</p>
-                  <p className="mt-1 text-xs text-pink-800/70">Graphics & Illustrations</p>
+                  <p className="mt-4 text-sm font-bold">
+                    Visual Creativity
+                  </p>
+                  <p className="mt-1 text-xs text-pink-800/70">
+                    Graphics & Illustrations
+                  </p>
                 </div>
 
                 <div className="mt-7 overflow-hidden rounded-2xl bg-[#ede9fe] p-4 text-violet-900 sm:p-5">
                   <div className="flex h-28 items-center justify-center rounded-xl bg-gradient-to-br from-violet-400 to-purple-700 text-5xl text-white shadow-lg sm:h-36">
                     ▤
                   </div>
-                  <p className="mt-4 text-sm font-bold">Knowledge</p>
-                  <p className="mt-1 text-xs text-violet-800/70">E-books & Resources</p>
+                  <p className="mt-4 text-sm font-bold">
+                    Knowledge
+                  </p>
+                  <p className="mt-1 text-xs text-violet-800/70">
+                    E-books & Resources
+                  </p>
                 </div>
               </div>
 
               <div className="mt-5 flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.05] p-4">
                 <div>
-                  <p className="text-xs text-slate-400">Made for your next big idea</p>
-                  <p className="mt-1 text-sm font-semibold text-white">Create. Discover. Grow.</p>
+                  <p className="text-xs text-slate-400">
+                    Made for your next big idea
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-white">
+                    Create. Discover. Grow.
+                  </p>
                 </div>
 
                 <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-400 text-xl font-bold text-[#101b32]">
@@ -281,15 +310,22 @@ export default function Home() {
             </div>
 
             <div className="absolute -left-5 top-1/3 hidden rounded-2xl border border-white/10 bg-[#1b2a45] px-4 py-3 shadow-xl sm:block">
-              <p className="text-xs font-semibold text-teal-300">DIGITAL ASSETS</p>
-              <p className="mt-1 text-xs text-slate-300">Made for creators</p>
+              <p className="text-xs font-semibold text-teal-300">
+                DIGITAL ASSETS
+              </p>
+              <p className="mt-1 text-xs text-slate-300">
+                Made for creators
+              </p>
             </div>
           </div>
         </div>
       </section>
 
       {/* Categories */}
-      <section id="categories" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+      <section
+        id="categories"
+        className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"
+      >
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
           <SectionHeading
             eyebrow="Explore collections"
@@ -306,7 +342,7 @@ export default function Home() {
         </div>
 
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map(category => (
+          {categories.map((category) => (
             <Link
               key={category.name}
               href={category.href}
@@ -324,9 +360,13 @@ export default function Home() {
 
               <div className="mt-5 flex items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-bold text-[#101b32]">{category.name}</h3>
+                  <h3 className="text-base font-bold text-[#101b32]">
+                    {category.name}
+                  </h3>
 
-                  <p className="mt-2 text-sm leading-6 text-slate-500">{category.description}</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-500">
+                    {category.description}
+                  </p>
                 </div>
 
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition group-hover:bg-teal-500 group-hover:text-white">
@@ -342,7 +382,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Featured Products */}
+      {/* Featured Products - Latest Approved Products */}
       <section id="featured-products" className="bg-white py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
@@ -352,22 +392,29 @@ export default function Home() {
               description="Explore selected digital assets that help turn creative ideas into real projects."
             />
 
-            <Link href="/products" className="text-sm font-bold text-teal-700 hover:text-teal-900">
+            <Link
+              href="/products"
+              className="text-sm font-bold text-teal-700 hover:text-teal-900"
+            >
               Explore marketplace ↗
             </Link>
           </div>
 
           <div className="mt-10">
-            <EmptyMarketplaceState
-              title="Our featured collection is being prepared."
-              description="Approved product listings will appear here when creators begin publishing their digital assets."
+            <HomeProductGrid
+              sort="newest"
+              emptyTitle="Our featured collection is being prepared."
+              emptyDescription="Approved product listings will appear here when creators publish their digital assets."
             />
           </div>
         </div>
       </section>
 
       {/* Why PixelMart */}
-      <section id="why-pixelmart" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+      <section
+        id="why-pixelmart"
+        className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"
+      >
         <SectionHeading
           eyebrow="Why PixelMart"
           title="More than just a marketplace."
@@ -375,7 +422,7 @@ export default function Home() {
         />
 
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {benefits.map(benefit => (
+          {benefits.map((benefit) => (
             <article
               key={benefit.number}
               className="rounded-3xl border border-slate-200 bg-white p-6 transition duration-300 hover:-translate-y-1 hover:shadow-lg"
@@ -390,34 +437,42 @@ export default function Home() {
                 </span>
               </div>
 
-              <h3 className="mt-7 text-base font-bold text-[#101b32]">{benefit.title}</h3>
+              <h3 className="mt-7 text-base font-bold text-[#101b32]">
+                {benefit.title}
+              </h3>
 
-              <p className="mt-3 text-sm leading-7 text-slate-500">{benefit.description}</p>
+              <p className="mt-3 text-sm leading-7 text-slate-500">
+                {benefit.description}
+              </p>
             </article>
           ))}
         </div>
       </section>
 
-      {/* Trending Products */}
+      {/* Trending Products - Popular Approved Products */}
       <section id="trending-products" className="bg-white py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <SectionHeading
             eyebrow="Discover what is popular"
             title="Trending in the marketplace."
-            description="Explore popular resources and discover new creative possibilities."
+            description="Explore popular resources based on product sales, customer ratings and marketplace activity."
           />
 
           <div className="mt-10">
-            <EmptyMarketplaceState
-              title="Trending assets will appear here."
-              description="Popularity rankings will be based on actual marketplace activity, including verified product sales."
+            <HomeProductGrid
+              sort="popular"
+              emptyTitle="Trending assets will appear here."
+              emptyDescription="Popularity rankings will be based on actual marketplace activity, including product sales and customer reviews."
             />
           </div>
         </div>
       </section>
 
       {/* How It Works */}
-      <section id="how-it-works" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+      <section
+        id="how-it-works"
+        className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"
+      >
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal-700">
             Simple by design
@@ -428,8 +483,8 @@ export default function Home() {
           </h2>
 
           <p className="mt-4 text-sm leading-7 text-slate-500">
-            A straightforward experience from finding digital resources to using them in your
-            projects.
+            A straightforward experience from finding digital resources to
+            using them in your projects.
           </p>
         </div>
 
@@ -443,9 +498,13 @@ export default function Home() {
                 STEP {step.number}
               </span>
 
-              <h3 className="mt-6 text-xl font-bold text-[#101b32]">{step.title}</h3>
+              <h3 className="mt-6 text-xl font-bold text-[#101b32]">
+                {step.title}
+              </h3>
 
-              <p className="mt-3 text-sm leading-7 text-slate-500">{step.description}</p>
+              <p className="mt-3 text-sm leading-7 text-slate-500">
+                {step.description}
+              </p>
 
               {index < 2 && (
                 <span className="absolute -right-4 top-1/2 z-10 hidden -translate-y-1/2 text-2xl text-teal-500 md:block">
@@ -467,16 +526,33 @@ export default function Home() {
           />
 
           <div className="mt-10">
-            <EmptyMarketplaceState
-              title="Creator profiles are coming soon."
-              description="Approved seller profiles and their published product collections will be showcased here."
-            />
+            <div className="flex flex-col items-center rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center sm:py-16">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-2xl text-teal-700">
+                ✳
+              </div>
+
+              <h3 className="mt-5 text-lg font-bold text-[#101b32]">
+                Creator profiles are coming soon.
+              </h3>
+
+              <p className="mt-2 max-w-md text-sm leading-7 text-slate-500">
+                Approved seller profiles and their published product
+                collections will be showcased here.
+              </p>
+
+              <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-teal-700">
+                More to discover soon
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
       {/* Customer Reviews */}
-      <section id="customer-reviews" className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+      <section
+        id="customer-reviews"
+        className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"
+      >
         <SectionHeading
           eyebrow="Community feedback"
           title="Experiences that matter."
@@ -484,15 +560,32 @@ export default function Home() {
         />
 
         <div className="mt-10">
-          <EmptyMarketplaceState
-            title="Customer reviews will appear here."
-            description="Reviews from verified purchasers will be displayed after eligible customers begin purchasing and reviewing products."
-          />
+          <div className="flex flex-col items-center rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center sm:py-16">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-2xl text-teal-700">
+              ✳
+            </div>
+
+            <h3 className="mt-5 text-lg font-bold text-[#101b32]">
+              Customer reviews will appear here.
+            </h3>
+
+            <p className="mt-2 max-w-md text-sm leading-7 text-slate-500">
+              Reviews from verified purchasers will be displayed after
+              eligible customers begin purchasing and reviewing products.
+            </p>
+
+            <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-teal-700">
+              More to discover soon
+            </p>
+          </div>
         </div>
       </section>
 
       {/* Become a Creator CTA */}
-      <section id="become-a-creator" className="bg-[#101b32] px-4 py-20 sm:px-6 lg:px-8">
+      <section
+        id="become-a-creator"
+        className="bg-[#101b32] px-4 py-20 sm:px-6 lg:px-8"
+      >
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-10 rounded-[28px] border border-white/10 bg-white/[0.04] px-7 py-10 sm:px-12 sm:py-14 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal-300">
@@ -504,8 +597,8 @@ export default function Home() {
             </h2>
 
             <p className="mt-5 text-sm leading-7 text-slate-300 sm:text-base">
-              Start your PixelMart journey, explore the creator experience, and take the first step
-              toward sharing your digital work.
+              Start your PixelMart journey, explore the creator experience,
+              and take the first step toward sharing your digital work.
             </p>
           </div>
 
