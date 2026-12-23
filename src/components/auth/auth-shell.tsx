@@ -23,8 +23,8 @@ export default function AuthShell({
   children,
 }: AuthShellProps) {
   return (
-    <main className="min-h-screen bg-[#f4f6fa] px-4 py-5 sm:px-6 sm:py-8">
-      <div className="mx-auto grid min-h-[calc(100vh-2.5rem)] max-w-6xl overflow-hidden rounded-[28px] bg-white shadow-[0_24px_80px_rgba(15,23,42,0.10)] lg:min-h-[calc(100vh-4rem)] lg:grid-cols-2">
+    <section className="flex flex-1 items-center justify-center bg-[#f4f6fa] px-4 py-8 sm:px-6 sm:py-10">
+      <div className="mx-auto grid min-h-[620px] w-full max-w-6xl overflow-hidden rounded-[28px] bg-white shadow-[0_24px_80px_rgba(15,23,42,0.10)] lg:min-h-[700px] lg:grid-cols-2">
         {/* Left Branding Panel */}
         <aside className="relative hidden overflow-hidden bg-[#101b32] p-10 text-white lg:flex lg:flex-col lg:justify-between xl:p-14">
           <div className="absolute -right-28 -top-24 h-96 w-96 rounded-full border border-white/10" />
@@ -36,7 +36,9 @@ export default function AuthShell({
                 P
               </span>
 
-              <span className="text-2xl font-bold tracking-tight">PixelMart</span>
+              <span className="text-2xl font-bold tracking-tight">
+                PixelMart
+              </span>
             </Link>
           </div>
 
@@ -54,21 +56,25 @@ export default function AuthShell({
             </h2>
 
             <p className="mt-6 max-w-md text-base leading-8 text-slate-300">
-              Discover premium digital assets, find inspiration, and build something extraordinary
-              with PixelMart.
+              Discover premium digital assets, find inspiration, and build
+              something extraordinary with PixelMart.
             </p>
 
             <div className="mt-10 grid grid-cols-2 gap-3">
               <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
                 <span className="text-2xl">✦</span>
                 <p className="mt-3 text-sm font-semibold">Quality Assets</p>
-                <p className="mt-1 text-xs text-slate-400">Creative resources for every project.</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  Creative resources for every project.
+                </p>
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
                 <span className="text-2xl">↗</span>
                 <p className="mt-3 text-sm font-semibold">Creator Growth</p>
-                <p className="mt-1 text-xs text-slate-400">A platform for independent creators.</p>
+                <p className="mt-1 text-xs text-slate-400">
+                  A platform for independent creators.
+                </p>
               </div>
             </div>
           </div>
@@ -79,7 +85,7 @@ export default function AuthShell({
         </aside>
 
         {/* Form Panel */}
-        <section className="flex items-center justify-center px-5 py-10 sm:px-12 lg:px-14">
+        <div className="flex items-center justify-center px-5 py-10 sm:px-12 lg:px-14">
           <div className="w-full max-w-md">
             <Link
               href="/"
@@ -100,7 +106,9 @@ export default function AuthShell({
                 {title}
               </h1>
 
-              <p className="mt-3 text-sm leading-7 text-slate-500">{description}</p>
+              <p className="mt-3 text-sm leading-7 text-slate-500">
+                {description}
+              </p>
             </div>
 
             {children}
@@ -129,8 +137,8 @@ export default function AuthShell({
               </div>
             </div>
           </div>
-        </section>
+        </div>
       </div>
-    </main>
+    </section>
   );
 }

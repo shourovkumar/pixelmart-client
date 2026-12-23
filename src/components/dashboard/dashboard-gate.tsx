@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import { signOut } from '../../lib/auth-client';
 
@@ -10,6 +10,7 @@ type DashboardRole = 'admin' | 'seller' | 'buyer';
 
 interface DashboardGateProps {
   requiredRole: DashboardRole;
+  children?: ReactNode;
 }
 
 interface DashboardUser {
@@ -28,7 +29,8 @@ interface ProfileResponse {
   };
 }
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000';
 
 const dashboardRoutes: Record<DashboardRole, string> = {
   admin: '/dashboard/admin',
@@ -69,7 +71,8 @@ const dashboardConfig: Record<
   seller: {
     label: 'Seller Workspace',
     title: 'Build and grow your digital store.',
-    description: 'Manage your products, monitor sales, and track your marketplace earnings.',
+    description:
+      'Manage your products, monitor sales, and track your marketplace earnings.',
     sections: [
       {
         title: 'My Products',
@@ -89,7 +92,8 @@ const dashboardConfig: Record<
   admin: {
     label: 'Admin Workspace',
     title: 'Manage the PixelMart marketplace.',
-    description: 'Oversee users, review seller applications, and manage marketplace activities.',
+    description:
+      'Oversee users, review seller applications, and manage marketplace activities.',
     sections: [
       {
         title: 'User Management',
@@ -111,14 +115,19 @@ function isDashboardRole(role: unknown): role is DashboardRole {
   return role === 'admin' || role === 'seller' || role === 'buyer';
 }
 
-export default function DashboardGate({ requiredRole }: DashboardGateProps) {
+export default function DashboardGate({
+  requiredRole,
+  children,
+}: DashboardGateProps) {
   const router = useRouter();
 
   const [user, setUser] = useState<DashboardUser | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'blocked' | 'error'>('loading');
+
+  const [status, setStatus] = useState<
+    'loading' | 'ready' | 'blocked' | 'error'
+  >('loading');
 
   const [message, setMessage] = useState('');
-  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -135,7 +144,9 @@ export default function DashboardGate({ requiredRole }: DashboardGateProps) {
           signal: controller.signal,
         });
 
-        const payload = (await response.json().catch(() => null)) as ProfileResponse | null;
+        const payload = (await response.json().catch(() => null)) as
+          | ProfileResponse
+          | null;
 
         if (response.status === 401) {
           router.replace('/login');
@@ -143,22 +154,29 @@ export default function DashboardGate({ requiredRole }: DashboardGateProps) {
         }
 
         if (response.status === 403) {
-          setMessage(payload?.message || 'Your account is not permitted to access this dashboard.');
+          setMessage(
+            payload?.message ||
+              'Your account is not permitted to access this dashboard.',
+          );
           setStatus('blocked');
           return;
         }
 
         if (!response.ok) {
-          throw new Error(payload?.message || 'Unable to verify dashboard access.');
+          throw new Error(
+            payload?.message || 'Unable to verify dashboard access.',
+          );
         }
 
         const authenticatedUser = payload?.data?.user;
 
-        if (!authenticatedUser || !isDashboardRole(authenticatedUser.role)) {
+        if (
+          !authenticatedUser ||
+          !isDashboardRole(authenticatedUser.role)
+        ) {
           throw new Error('Unable to verify your account role.');
         }
 
-        // Redirect users who open another role's dashboard.
         if (authenticatedUser.role !== requiredRole) {
           router.replace(dashboardRoutes[authenticatedUser.role]);
           return;
@@ -188,48 +206,31 @@ export default function DashboardGate({ requiredRole }: DashboardGateProps) {
     };
   }, [requiredRole, router]);
 
-  async function handleLogout() {
-    try {
-      setLoggingOut(true);
-
-      const result = await signOut();
-
-      if (result.error) {
-        throw new Error(result.error.message || 'Unable to log out.');
-      }
-
-      router.replace('/login');
-      router.refresh();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Logout failed. Please try again.');
-
-      setStatus('error');
-    } finally {
-      setLoggingOut(false);
-    }
-  }
-
   if (status === 'loading') {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f4f6fa] px-4">
+      <section className="flex min-h-[55vh] flex-1 items-center justify-center bg-[#f4f6fa] px-4">
         <div className="text-center">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-slate-200 border-t-teal-600" />
-          <p className="mt-4 text-sm font-medium text-slate-600">Verifying your account...</p>
+          <p className="mt-4 text-sm font-medium text-slate-600">
+            Verifying your account...
+          </p>
         </div>
-      </main>
+      </section>
     );
   }
 
   if (status !== 'ready' || !user) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f4f6fa] px-4">
+      <section className="flex min-h-[60vh] flex-1 items-center justify-center bg-[#f4f6fa] px-4 py-10">
         <div className="w-full max-w-md rounded-3xl bg-white p-8 text-center shadow-xl">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-2xl text-red-600">
             !
           </div>
 
           <h1 className="mt-5 text-xl font-bold text-slate-900">
-            {status === 'blocked' ? 'Access Restricted' : 'Unable to Open Dashboard'}
+            {status === 'blocked'
+              ? 'Access Restricted'
+              : 'Unable to Open Dashboard'}
           </h1>
 
           <p className="mt-3 text-sm leading-7 text-slate-500">
@@ -250,45 +251,16 @@ export default function DashboardGate({ requiredRole }: DashboardGateProps) {
             </Link>
           </div>
         </div>
-      </main>
+      </section>
     );
   }
 
   const config = dashboardConfig[requiredRole];
 
   return (
-    <main className="min-h-screen bg-[#f4f6fa] px-4 py-6 sm:px-6">
+    <section className="flex-1 bg-[#f4f6fa] px-4 py-6 sm:px-6">
       <div className="mx-auto max-w-6xl">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-          <Link href="/" className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-400 text-xl font-black text-[#101b32]">
-              P
-            </span>
-
-            <span className="text-xl font-bold tracking-tight text-[#101b32]">PixelMart</span>
-          </Link>
-
-          <div className="flex items-center gap-3">
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-semibold text-slate-800">
-                {user.name || 'PixelMart User'}
-              </p>
-
-              <p className="text-xs text-slate-500">{config.label}</p>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              disabled={loggingOut}
-              className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
-            >
-              {loggingOut ? 'Signing out...' : 'Logout'}
-            </button>
-          </div>
-        </header>
-
-        <section className="mt-8 rounded-3xl bg-[#101b32] px-6 py-10 text-white sm:px-10 sm:py-14">
+        <div className="rounded-3xl bg-[#101b32] px-6 py-10 text-white sm:px-10 sm:py-14">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-teal-300">
             {config.label}
           </p>
@@ -297,9 +269,11 @@ export default function DashboardGate({ requiredRole }: DashboardGateProps) {
             {config.title}
           </h1>
 
-          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-300">{config.description}</p>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-300">
+            {config.description}
+          </p>
 
-          <div className="mt-8 flex flex-wrap gap-3">
+          <div className="mt-8 flex flex-wrap items-center gap-3">
             <span className="rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm">
               {user.role}
             </span>
@@ -307,44 +281,72 @@ export default function DashboardGate({ requiredRole }: DashboardGateProps) {
             <span className="rounded-full border border-teal-300/20 bg-teal-300/10 px-4 py-2 text-sm text-teal-200">
               Active Account
             </span>
+
+            {requiredRole === 'seller' && !children && (
+              <Link
+                href="/dashboard/seller/products/new"
+                className="rounded-full bg-teal-400 px-5 py-2.5 text-sm font-bold text-[#101b32] transition hover:bg-teal-300"
+              >
+                + Add New Product
+              </Link>
+            )}
           </div>
-        </section>
+        </div>
 
         <section className="mt-8">
-          <div className="mb-5">
-            <h2 className="text-xl font-bold text-slate-900">Your Workspace</h2>
+          {children ? (
+            <>
+              <div className="mb-5">
+                <Link
+                  href={dashboardRoutes[requiredRole]}
+                  className="text-sm font-semibold text-teal-700 hover:text-teal-900"
+                >
+                  ← Back to Dashboard
+                </Link>
+              </div>
 
-            <p className="mt-1 text-sm text-slate-500">
-              Your marketplace tools and account information.
-            </p>
-          </div>
+              {children}
+            </>
+          ) : (
+            <>
+              <div className="mb-5">
+                <h2 className="text-xl font-bold text-slate-900">
+                  Your Workspace
+                </h2>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {config.sections.map(section => (
-              <article
-                key={section.title}
-                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg"
-              >
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-xl text-teal-700">
-                  ✦
-                </div>
-
-                <h3 className="mt-5 font-bold text-slate-900">{section.title}</h3>
-
-                <p className="mt-2 text-sm leading-6 text-slate-500">{section.description}</p>
-
-                <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-teal-700">
-                  Coming soon
+                <p className="mt-1 text-sm text-slate-500">
+                  Your marketplace tools and account information.
                 </p>
-              </article>
-            ))}
-          </div>
-        </section>
+              </div>
 
-        <footer className="mt-10 border-t border-slate-200 py-6 text-center text-xs text-slate-400">
-          © 2026 PixelMart. All rights reserved.
-        </footer>
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {config.sections.map((section) => (
+                  <article
+                    key={section.title}
+                    className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg"
+                  >
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-xl text-teal-700">
+                      ✦
+                    </div>
+
+                    <h3 className="mt-5 font-bold text-slate-900">
+                      {section.title}
+                    </h3>
+
+                    <p className="mt-2 text-sm leading-6 text-slate-500">
+                      {section.description}
+                    </p>
+
+                    <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-teal-700">
+                      Coming soon
+                    </p>
+                  </article>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
       </div>
-    </main>
+    </section>
   );
 }
