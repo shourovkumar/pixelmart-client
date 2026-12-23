@@ -296,14 +296,16 @@ export default function DashboardGate({
         <section className="mt-8">
           {children ? (
             <>
-              <div className="mb-5">
-                <Link
-                  href={dashboardRoutes[requiredRole]}
-                  className="text-sm font-semibold text-teal-700 hover:text-teal-900"
-                >
-                  ← Back to Dashboard
-                </Link>
-              </div>
+              {requiredRole === 'seller' && (
+                <div className="mb-5">
+                  <Link
+                    href={dashboardRoutes[requiredRole]}
+                    className="text-sm font-semibold text-teal-700 hover:text-teal-900"
+                  >
+                    ← Back to Dashboard
+                  </Link>
+                </div>
+              )}
 
               {children}
             </>
