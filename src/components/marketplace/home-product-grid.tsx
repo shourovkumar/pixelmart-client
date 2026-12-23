@@ -71,9 +71,7 @@ function HomepageProductCard({
   const currentPrice =
     product.discountPrice ?? product.regularPrice;
 
-  // Product Details page is a later feature.
-  // For now, open the existing marketplace with this product searched.
-  const marketplaceUrl = `/products?search=${encodeURIComponent(product.name)}`;
+  const marketplaceUrl = `/products/${product.id}`;
 
   return (
     <Link

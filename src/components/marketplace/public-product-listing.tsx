@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
@@ -561,10 +562,13 @@ export default function PublicProductListing({
             aria-busy={loading}
           >
             {products.map((product) => (
-              <ProductCard
+              <Link
                 key={product.id}
-                product={product}
-              />
+                href={`/products/${product.id}`}
+                className="block h-full"
+              >
+                <ProductCard product={product} />
+              </Link>
             ))}
           </div>
 
