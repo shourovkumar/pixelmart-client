@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 
 import {
   uploadFileSigned,
@@ -75,11 +76,13 @@ export default function ProductUploadForm() {
 
     if (!selectedFile) {
       setError('Please select your digital product file.');
+      toast.error('Please select your digital product file.');
       return;
     }
 
     if (selectedFile.size > MAX_FILE_SIZE) {
       setError('The maximum product file size is 45 MB.');
+      toast.error('The maximum product file size is 45 MB.');
       return;
     }
 
@@ -95,6 +98,7 @@ export default function ProductUploadForm() {
       parsedRegularPrice <= 0
     ) {
       setError('Please enter a valid regular price.');
+      toast.error('Please enter a valid regular price.');
       return;
     }
 
@@ -105,6 +109,7 @@ export default function ProductUploadForm() {
         parsedDiscountPrice >= parsedRegularPrice)
     ) {
       setError('Discount price must be lower than regular price.');
+      toast.error('Discount price must be lower than regular price.');
       return;
     }
 
@@ -211,6 +216,10 @@ export default function ProductUploadForm() {
         'Your product has been submitted successfully and is awaiting Admin approval.',
       );
 
+      toast.success('Product submitted successfully', {
+        description: 'Your product is now waiting for Admin approval.',
+      });
+
       setName('');
       setShortDescription('');
       setDescription('');
@@ -229,11 +238,16 @@ export default function ProductUploadForm() {
         fileInput.value = '';
       }
     } catch (caughtError) {
-      setError(
+      const message =
         caughtError instanceof Error
           ? caughtError.message
-          : 'Something went wrong while submitting your product.',
-      );
+          : 'Something went wrong while submitting your product.';
+
+      setError(message);
+
+      toast.error('Product submission failed', {
+        description: message,
+      });
     } finally {
       setUploadStatus('idle');
     }

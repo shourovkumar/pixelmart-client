@@ -4,13 +4,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { signOut } from '../../lib/auth-client';
-
 type DashboardRole = 'admin' | 'seller' | 'buyer';
 
 interface DashboardGateProps {
   requiredRole: DashboardRole;
   children?: ReactNode;
+  showBackLink?: boolean;
+  showAddProductButton?: boolean;
 }
 
 interface DashboardUser {
@@ -118,6 +118,8 @@ function isDashboardRole(role: unknown): role is DashboardRole {
 export default function DashboardGate({
   requiredRole,
   children,
+  showBackLink = true,
+  showAddProductButton,
 }: DashboardGateProps) {
   const router = useRouter();
 
@@ -128,6 +130,9 @@ export default function DashboardGate({
   >('loading');
 
   const [message, setMessage] = useState('');
+
+  const shouldShowAddProductButton =
+    showAddProductButton ?? !children;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -282,21 +287,22 @@ export default function DashboardGate({
               Active Account
             </span>
 
-            {requiredRole === 'seller' && !children && (
-              <Link
-                href="/dashboard/seller/products/new"
-                className="rounded-full bg-teal-400 px-5 py-2.5 text-sm font-bold text-[#101b32] transition hover:bg-teal-300"
-              >
-                + Add New Product
-              </Link>
-            )}
+            {requiredRole === 'seller' &&
+              shouldShowAddProductButton && (
+                <Link
+                  href="/dashboard/seller/products/new"
+                  className="rounded-full bg-teal-400 px-5 py-2.5 text-sm font-bold text-[#101b32] transition hover:bg-teal-300"
+                >
+                  + Add New Product
+                </Link>
+              )}
           </div>
         </div>
 
         <section className="mt-8">
           {children ? (
             <>
-              {requiredRole === 'seller' && (
+              {requiredRole === 'seller' && showBackLink && (
                 <div className="mb-5">
                   <Link
                     href={dashboardRoutes[requiredRole]}

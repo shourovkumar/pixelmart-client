@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000'
@@ -245,11 +246,13 @@ export default function AdminProductManagement() {
           return;
         }
 
-        setError(
+        const message =
           caughtError instanceof Error
             ? caughtError.message
-            : 'Unable to load marketplace products.',
-        );
+            : 'Unable to load marketplace products.';
+
+        setError(message);
+        toast.error('Could not load products', { description: message });
 
         setProducts([]);
         setPagination(EMPTY_PAGINATION);
@@ -323,11 +326,15 @@ export default function AdminProductManagement() {
       setDownloadUrl(result.data.fileAccess.downloadUrl);
       setDownloadExpiry(result.data.fileAccess.expiresInSeconds);
     } catch (caughtError) {
-      setDetailsError(
+      const message =
         caughtError instanceof Error
           ? caughtError.message
-          : 'Unable to retrieve product details.',
-      );
+          : 'Unable to retrieve product details.';
+
+      setDetailsError(message);
+      toast.error('Could not load product details', {
+        description: message,
+      });
     } finally {
       setDetailsLoading(false);
     }
@@ -368,15 +375,20 @@ export default function AdminProductManagement() {
       }
 
       setNotice(`"${product.name}" was approved successfully.`);
+      toast.success('Product approved', {
+        description: `"${product.name}" is now approved.`,
+      });
       setDetailsOpen(false);
       setSelectedProduct(null);
       setReloadKey((current) => current + 1);
     } catch (caughtError) {
-      setActionError(
+      const message =
         caughtError instanceof Error
           ? caughtError.message
-          : 'Unable to approve product.',
-      );
+          : 'Unable to approve product.';
+
+      setActionError(message);
+      toast.error('Product approval failed', { description: message });
     } finally {
       setActionId(null);
     }
@@ -402,9 +414,11 @@ export default function AdminProductManagement() {
     const reason = rejectReason.trim();
 
     if (reason.length < 10 || reason.length > 500) {
-      setActionError(
-        'Rejection reason must contain between 10 and 500 characters.',
-      );
+      const message =
+        'Rejection reason must contain between 10 and 500 characters.';
+
+      setActionError(message);
+      toast.error(message);
       return;
     }
 
@@ -436,15 +450,20 @@ export default function AdminProductManagement() {
       }
 
       setNotice(`"${rejectTarget.name}" was rejected.`);
+      toast.success('Product rejected', {
+        description: `"${rejectTarget.name}" has been rejected.`,
+      });
       setRejectTarget(null);
       setRejectReason('');
       setReloadKey((current) => current + 1);
     } catch (caughtError) {
-      setActionError(
+      const message =
         caughtError instanceof Error
           ? caughtError.message
-          : 'Unable to reject product.',
-      );
+          : 'Unable to reject product.';
+
+      setActionError(message);
+      toast.error('Product rejection failed', { description: message });
     } finally {
       setRejectSubmitting(false);
     }
