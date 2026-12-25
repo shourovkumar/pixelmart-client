@@ -74,9 +74,15 @@ function getPaymentStatusStyle(status: string): string {
     case 'pending':
       return 'text-amber-700';
 
+    case 'review_required':
+      return 'text-violet-700';
+
     case 'failed':
     case 'cancelled':
       return 'text-rose-600';
+
+    case 'expired':
+      return 'text-slate-500';
 
     case 'refunded':
       return 'text-blue-700';

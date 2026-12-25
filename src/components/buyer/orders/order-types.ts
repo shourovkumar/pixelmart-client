@@ -1,15 +1,12 @@
-export type OrderStatus =
-  | 'pending_payment'
-  | 'completed'
-  | 'cancelled'
-  | 'expired'
-  | 'refunded';
+export type OrderStatus = 'pending_payment' | 'completed' | 'cancelled' | 'expired' | 'refunded';
 
 export type PaymentStatus =
   | 'pending'
   | 'paid'
   | 'failed'
   | 'cancelled'
+  | 'expired'
+  | 'review_required'
   | 'refunded';
 
 export interface BuyerOrderItem {

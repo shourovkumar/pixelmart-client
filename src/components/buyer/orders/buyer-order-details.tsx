@@ -73,6 +73,12 @@ function getPaymentStatusStyle(status: string): string {
     case 'pending':
       return 'border-amber-200 bg-amber-50 text-amber-800';
 
+    case 'review_required':
+      return 'border-violet-200 bg-violet-50 text-violet-700';
+
+    case 'expired':
+      return 'border-slate-200 bg-slate-100 text-slate-600';
+
     case 'failed':
     case 'cancelled':
       return 'border-rose-200 bg-rose-50 text-rose-700';
@@ -459,16 +465,16 @@ export default function BuyerOrderDetails() {
               </p>
             </div>
 
-            {order.orderStatus === 'pending_payment' && (
+            {order.orderStatus === 'pending_payment' && order.paymentStatus === 'pending' && (
               <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
                 <p className="text-xs font-bold text-amber-900">
                   Payment Pending
                 </p>
 
                 <p className="mt-2 text-xs leading-6 text-amber-800">
-                  This Order is awaiting payment. Payment processing
-                  will be available after the payment integration is
-                  completed.
+                  This Order is awaiting payment. Complete the secure payment form
+                  below to open the SSLCOMMERZ hosted checkout. Your Order
+                  will be marked as paid only after server-side verification.
                 </p>
 
                 <p className="mt-3 text-xs font-semibold text-amber-900">
@@ -476,6 +482,44 @@ export default function BuyerOrderDetails() {
                 </p>
               </div>
             )}
+
+            {order.paymentStatus === 'review_required' && (
+              <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4">
+                <p className="text-xs font-bold text-violet-900">
+                  Payment Under Review
+                </p>
+
+                <p className="mt-2 text-xs leading-6 text-violet-800">
+                  SSLCOMMERZ has reported a transaction that needs
+                  additional verification. Your digital purchase remains
+                  unavailable while this review is pending. Please do not
+                  make another payment for this Order.
+                </p>
+              </div>
+            )}
+
+            {(order.orderStatus === 'expired' ||
+              order.paymentStatus === 'expired') &&
+              order.paymentStatus !== 'review_required' && (
+                <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-xs font-bold text-slate-800">
+                    Payment Window Expired
+                  </p>
+
+                  <p className="mt-2 text-xs leading-6 text-slate-600">
+                    The payment window for this Order has ended.
+                    This Order can no longer be paid. Return to your
+                    Cart to start a new Checkout.
+                  </p>
+
+                  <Link
+                    href="/cart"
+                    className="mt-3 inline-flex rounded-lg bg-[#101b32] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-teal-800"
+                  >
+                    Return to Cart →
+                  </Link>
+                </div>
+              )}
 
             <div className="mt-5 border-t border-slate-100 pt-5">
               <p className="text-[11px] leading-6 text-slate-400">
