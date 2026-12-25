@@ -254,6 +254,15 @@ export default function SiteHeader() {
                 Dashboard
               </Link>
 
+              {user.role === 'buyer' && (
+                <Link
+                  href="/dashboard/buyer/orders"
+                  className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-2.5 text-sm font-semibold text-teal-800 transition hover:bg-teal-100"
+                >
+                  My Orders
+                </Link>
+              )}
+
               <button
                 type="button"
                 onClick={handleLogout}
@@ -345,6 +354,16 @@ export default function SiteHeader() {
                 >
                   Open Dashboard
                 </Link>
+
+                {user.role === 'buyer' && (
+                  <Link
+                    href="/dashboard/buyer/orders"
+                    onClick={closeMenu}
+                    className="block rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-center text-sm font-semibold text-teal-800"
+                  >
+                    My Orders
+                  </Link>
+                )}
 
                 <button
                   type="button"
