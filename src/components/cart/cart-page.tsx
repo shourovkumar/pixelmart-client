@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { useCart } from './cart-provider';
+import CheckoutButton from './checkout-button';
 
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat('en-US', {
@@ -417,18 +418,21 @@ export default function CartPage() {
                 </span>
               </div>
 
-              <button
-                type="button"
-                disabled
-                className="w-full cursor-not-allowed rounded-xl bg-[#101b32] px-5 py-4 text-sm font-bold text-white opacity-60"
-                title="Checkout will be enabled in the next development phase."
-              >
-                Checkout — Coming Soon
-              </button>
+              <CheckoutButton
+                disabled={
+                  cart.items.length === 0 ||
+                  cart.unavailableItems.length > 0 ||
+                  Boolean(removingId)
+                }
+                hasUnavailableItems={
+                  cart.unavailableItems.length > 0
+                }
+/>
 
               <p className="mt-4 text-center text-[11px] leading-6 text-slate-400">
-                Prices are retrieved and calculated by the PixelMart
-                server. Secure checkout and payment are coming next.
+                Prices are verified by the PixelMart server.
+                Checkout creates a pending Order. Payment processing
+                will be available in a later phase.
               </p>
             </aside>
           </div>
