@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { toast } from 'sonner';
 
@@ -151,6 +151,69 @@ interface GatewayValidationReport {
   canFulfill: boolean;
 }
 
+interface GatewayQueryRecordData {
+  found: boolean;
+  ambiguous: boolean;
+  queryMethod: string;
+  matchingRecordCount: number;
+  status: string | null;
+  transactionId: string | null;
+  validationId: string | null;
+  bankTransactionId: string | null;
+  currency: string | null;
+  amount: number | null;
+  riskLevel: RiskLevel;
+  transactionDate: string | null;
+  identityMatches: boolean;
+  amountMatches: boolean;
+  currencyMatches: boolean;
+  referencesMatch: boolean;
+  matches: boolean;
+  mismatchReasons: string[];
+}
+
+interface GatewayTransactionQueryData {
+  attempt: {
+    id: string;
+    orderId: string;
+    orderNumber: string;
+    transactionId: string;
+    status: PaymentReviewStatus;
+    amount: number;
+    currency: string;
+    sessionKeyAvailable: boolean;
+    createdAt: string;
+    expiresAt: string;
+  };
+  order: {
+    id: string;
+    orderNumber: string;
+    orderStatus: string;
+    paymentStatus: string;
+    total: number;
+    currency: string;
+  } | null;
+  gateway: GatewayQueryRecordData;
+  recommendedNextStep:
+    | 'gateway_transaction_not_found'
+    | 'manual_reconciliation_required'
+    | 'gateway_validation_required'
+    | 'wait_for_gateway'
+    | 'gateway_reports_failure';
+  readOnly: boolean;
+  message: string;
+}
+
+interface GatewayHoldActionResult {
+  attemptId: string;
+  orderId: string;
+  orderNumber: string;
+  orderStatus: 'expired';
+  paymentStatus: 'expired' | 'review_required';
+  gatewayStatus: 'PENDING' | 'FAILED';
+  auditId: string;
+}
+
 interface PaymentFulfillmentResult {
   status: 'fulfilled' | 'already_paid';
   orderNumber: string;
@@ -158,7 +221,14 @@ interface PaymentFulfillmentResult {
   paidAt: string;
 }
 
-type BusyAction = 'revalidate' | 'manual' | 'fulfill' | null;
+type BusyAction =
+  | 'gateway-query'
+  | 'gateway-hold'
+  | 'gateway-release'
+  | 'revalidate'
+  | 'manual'
+  | 'fulfill'
+  | null;
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'An unexpected error occurred.';
@@ -256,6 +326,8 @@ export default function AdminPaymentReviews() {
 
   const [selectedAttemptId, setSelectedAttemptId] = useState<string | null>(null);
 
+  const selectedAttemptIdRef = useRef<string | null>(null);
+
   const [details, setDetails] = useState<PaymentReviewDetailsData | null>(null);
 
   const [detailsLoading, setDetailsLoading] = useState(false);
@@ -263,6 +335,17 @@ export default function AdminPaymentReviews() {
   const [detailsError, setDetailsError] = useState<string | null>(null);
 
   const [validationReport, setValidationReport] = useState<GatewayValidationReport | null>(null);
+
+  const [gatewayQueryResult, setGatewayQueryResult] =
+    useState<GatewayTransactionQueryData | null>(null);
+
+  const [gatewayQueryError, setGatewayQueryError] = useState<string | null>(null);
+
+  const [gatewayHoldNote, setGatewayHoldNote] = useState('');
+  const [gatewayHoldConfirmed, setGatewayHoldConfirmed] = useState(false);
+
+  const [gatewayReleaseNote, setGatewayReleaseNote] = useState('');
+  const [gatewayReleaseConfirmed, setGatewayReleaseConfirmed] = useState(false);
 
   const [busyAction, setBusyAction] = useState<BusyAction>(null);
 
@@ -320,16 +403,224 @@ export default function AdminPaymentReviews() {
   }, [loadQueue]);
 
   const handleSelectAttempt = (attemptId: string) => {
+    selectedAttemptIdRef.current = attemptId;
     setSelectedAttemptId(attemptId);
 
     setDetails(null);
     setValidationReport(null);
+    setGatewayQueryResult(null);
+    setGatewayQueryError(null);
+
+    setGatewayHoldNote('');
+    setGatewayHoldConfirmed(false);
+    setGatewayReleaseNote('');
+    setGatewayReleaseConfirmed(false);
 
     setVerificationNote('');
     setFulfillmentNote('');
     setFulfillmentConfirmed(false);
 
     void loadDetails(attemptId);
+  };
+
+  const handleGatewayQuery = async () => {
+    const attemptId = selectedAttemptId;
+    const selectedDetails = details;
+
+    if (
+      !attemptId ||
+      !selectedDetails ||
+      selectedDetails.attempt.id !== attemptId ||
+      selectedDetails.attempt.status !== 'expired'
+    ) {
+      return;
+    }
+
+    setBusyAction('gateway-query');
+    setGatewayQueryResult(null);
+    setGatewayQueryError(null);
+
+    try {
+      const result = await apiRequest<GatewayTransactionQueryData>(
+        '/api/admin/payments/reviews/' +
+          encodeURIComponent(attemptId) +
+          '/gateway-status',
+      );
+
+      // Ignore a response if the Admin selected another Attempt
+      // while this Gateway request was still running.
+      if (selectedAttemptIdRef.current !== attemptId) {
+        return;
+      }
+
+      // Never display a response for a different Attempt or
+      // a response that does not explicitly confirm read-only mode.
+      if (result.attempt.id !== attemptId || result.readOnly !== true) {
+        throw new Error(
+          'Gateway Query response could not be safely verified. The result was withheld.',
+        );
+      }
+
+      setGatewayQueryResult(result);
+
+      if (!result.gateway.found) {
+        toast.info(
+          'No matching Gateway transaction was found. This does not mean the Payment failed.',
+        );
+      } else if (result.gateway.ambiguous) {
+        toast.warning(
+          'Multiple Gateway records were found. Manual reconciliation is required.',
+        );
+      } else if (result.gateway.matches) {
+        toast.success(
+          'Gateway transaction metadata matches the stored references. Payment status is unchanged.',
+        );
+      } else {
+        toast.warning(
+          'A Gateway transaction was found, but some stored references do not match.',
+        );
+      }
+    } catch (error) {
+      const message = getErrorMessage(error);
+
+      if (selectedAttemptIdRef.current === attemptId) {
+        setGatewayQueryError(message);
+        toast.error(message);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleGatewayHold = async () => {
+    const attemptId = selectedAttemptId;
+    const currentDetails = details;
+    const query = gatewayQueryResult;
+
+    if (
+      !attemptId ||
+      !currentDetails ||
+      currentDetails.attempt.id !== attemptId ||
+      currentDetails.attempt.status !== 'expired' ||
+      currentDetails.order?.orderStatus !== 'expired' ||
+      currentDetails.order.paymentStatus !== 'expired' ||
+      query?.attempt.id !== attemptId ||
+      !query.gateway.found ||
+      query.gateway.ambiguous ||
+      query.gateway.status !== 'PENDING' ||
+      !query.gateway.matches
+    ) {
+      toast.error('A matching PENDING Gateway transaction is required before Hold.');
+      return;
+    }
+
+    if (!gatewayHoldConfirmed) {
+      toast.error('Please confirm the Payment Hold.');
+      return;
+    }
+
+    if (gatewayHoldNote.trim().length < 20) {
+      toast.error('Please provide a Hold reason of at least 20 characters.');
+      return;
+    }
+
+    setBusyAction('gateway-hold');
+
+    try {
+      const result = await apiRequest<GatewayHoldActionResult>(
+        '/api/admin/payments/reviews/' +
+          encodeURIComponent(attemptId) +
+          '/gateway-hold',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            confirmation: true,
+            note: gatewayHoldNote.trim(),
+          }),
+        },
+      );
+
+      toast.success(
+        'Payment Hold applied to Order ' + result.orderNumber +
+        '. Buyer Checkout is now temporarily blocked.',
+      );
+
+      setGatewayHoldNote('');
+      setGatewayHoldConfirmed(false);
+      setGatewayQueryResult(null);
+
+      await Promise.all([loadDetails(attemptId), loadQueue()]);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleGatewayRelease = async () => {
+    const attemptId = selectedAttemptId;
+    const currentDetails = details;
+    const query = gatewayQueryResult;
+
+    if (
+      !attemptId ||
+      !currentDetails ||
+      currentDetails.attempt.id !== attemptId ||
+      currentDetails.attempt.status !== 'expired' ||
+      currentDetails.order?.orderStatus !== 'expired' ||
+      currentDetails.order.paymentStatus !== 'review_required' ||
+      query?.attempt.id !== attemptId ||
+      !query.gateway.found ||
+      query.gateway.ambiguous ||
+      query.gateway.status !== 'FAILED' ||
+      !query.gateway.matches
+    ) {
+      toast.error('A matching FAILED Gateway transaction is required before Release.');
+      return;
+    }
+
+    if (!gatewayReleaseConfirmed) {
+      toast.error('Please confirm the Payment Hold release.');
+      return;
+    }
+
+    if (gatewayReleaseNote.trim().length < 20) {
+      toast.error('Please provide a Release reason of at least 20 characters.');
+      return;
+    }
+
+    setBusyAction('gateway-release');
+
+    try {
+      const result = await apiRequest<GatewayHoldActionResult>(
+        '/api/admin/payments/reviews/' +
+          encodeURIComponent(attemptId) +
+          '/gateway-hold/release',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            confirmation: true,
+            note: gatewayReleaseNote.trim(),
+          }),
+        },
+      );
+
+      toast.success(
+        'Gateway confirmed FAILED. Payment Hold released for Order ' +
+          result.orderNumber +
+          '.',
+      );
+
+      setGatewayReleaseNote('');
+      setGatewayReleaseConfirmed(false);
+      setGatewayQueryResult(null);
+
+      await Promise.all([loadDetails(attemptId), loadQueue()]);
+    } catch (error) {
+      toast.error(getErrorMessage(error));
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   const handleRevalidate = async () => {
@@ -887,6 +1178,429 @@ export default function AdminPaymentReviews() {
                   </>
                 )}
               </section>
+
+              {attempt.status === 'expired' && (
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div>
+                    <h3 className="text-lg font-bold text-slate-900">
+                      Read-only Gateway Transaction Query
+                    </h3>
+
+                    <p className="mt-2 text-sm leading-6 text-slate-500">
+                      Query SSLCOMMERZ using the stored Gateway Session ID or Transaction ID.
+                      The returned metadata will be compared with the local Payment and Order
+                      references.
+                    </p>
+
+                    <p className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm leading-6 text-blue-900">
+                      This is a read-only operation. It does not mark the Payment as paid or
+                      failed, change the Order, modify the Cart, or create an Audit record.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleGatewayQuery()}
+                    disabled={busyAction !== null}
+                    className="mt-4 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                  >
+                    {busyAction === 'gateway-query'
+                      ? 'Querying SSLCOMMERZ...'
+                      : 'Query Gateway Status'}
+                  </button>
+
+                  {gatewayQueryError && (
+                    <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4">
+                      <p className="text-sm font-semibold text-rose-900">
+                        Gateway Query Failed
+                      </p>
+
+                      <p className="mt-1 break-words text-sm leading-6 text-rose-800">
+                        {gatewayQueryError}
+                      </p>
+                    </div>
+                  )}
+
+                  {gatewayQueryResult?.attempt.id === attempt.id && (
+                    <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      {(() => {
+                        const gateway = gatewayQueryResult.gateway;
+
+                        return (
+                          <>
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div>
+                                <h4 className="font-bold text-slate-900">
+                                  Gateway Query Result
+                                </h4>
+
+                                <p className="mt-1 text-xs text-slate-500">
+                                  Query method: {formatLabel(gateway.queryMethod)}
+                                </p>
+                              </div>
+
+                              <span
+                                className={
+                                  'rounded-full px-3 py-1 text-xs font-semibold ' +
+                                  (gateway.ambiguous || !gateway.found
+                                    ? 'bg-amber-100 text-amber-900'
+                                    : 'bg-emerald-100 text-emerald-900')
+                                }
+                              >
+                                {gateway.ambiguous
+                                  ? 'Ambiguous Records'
+                                  : gateway.found
+                                    ? 'Record Found'
+                                    : 'Not Found'}
+                              </span>
+                            </div>
+
+                            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                              <div className="rounded-lg bg-white p-3">
+                                <p className="text-xs text-slate-500">Gateway Status</p>
+
+                                <p className="mt-1 break-all font-semibold text-slate-900">
+                                  {gateway.status
+                                    ? formatLabel(gateway.status)
+                                    : 'Not returned'}
+                                </p>
+                              </div>
+
+                              <div className="rounded-lg bg-white p-3">
+                                <p className="text-xs text-slate-500">Metadata Comparison</p>
+
+                                <p className="mt-1 font-semibold text-slate-900">
+                                  {gateway.matches
+                                    ? 'References Match'
+                                    : 'Mismatch / Incomplete'}
+                                </p>
+                              </div>
+
+                              <div className="rounded-lg bg-white p-3">
+                                <p className="text-xs text-slate-500">Gateway Amount</p>
+
+                                <p className="mt-1 font-semibold tabular-nums text-slate-900">
+                                  {gateway.amount === null
+                                    ? 'Not returned'
+                                    : formatCurrency(
+                                        gateway.amount,
+                                        gateway.currency ?? attempt.currency,
+                                      )}
+                                </p>
+                              </div>
+
+                              <div className="rounded-lg bg-white p-3">
+                                <p className="text-xs text-slate-500">Gateway Currency</p>
+
+                                <p className="mt-1 font-semibold text-slate-900">
+                                  {gateway.currency ?? 'Not returned'}
+                                </p>
+                              </div>
+
+                              <div className="min-w-0 rounded-lg bg-white p-3">
+                                <p className="text-xs text-slate-500">Transaction ID</p>
+
+                                <p className="mt-1 break-all text-sm font-medium text-slate-900">
+                                  {gateway.transactionId ?? 'Not returned'}
+                                </p>
+                              </div>
+
+                              <div className="min-w-0 rounded-lg bg-white p-3">
+                                <p className="text-xs text-slate-500">Validation ID</p>
+
+                                <p className="mt-1 break-all text-sm font-medium text-slate-900">
+                                  {gateway.validationId ?? 'Not returned'}
+                                </p>
+                              </div>
+
+                              <div className="min-w-0 rounded-lg bg-white p-3">
+                                <p className="text-xs text-slate-500">Bank Transaction ID</p>
+
+                                <p className="mt-1 break-all text-sm font-medium text-slate-900">
+                                  {gateway.bankTransactionId ?? 'Not returned'}
+                                </p>
+                              </div>
+
+                              <div className="rounded-lg bg-white p-3">
+                                <p className="text-xs text-slate-500">Risk Level</p>
+
+                                <p className="mt-1 font-semibold text-slate-900">
+                                  {gateway.riskLevel === null
+                                    ? 'Unknown'
+                                    : gateway.riskLevel === 1
+                                      ? 'High'
+                                      : 'Low'}
+                                </p>
+                              </div>
+
+                              <div className="rounded-lg bg-white p-3">
+                                <p className="text-xs text-slate-500">Matching Records</p>
+
+                                <p className="mt-1 font-semibold text-slate-900">
+                                  {gateway.matchingRecordCount}
+                                </p>
+                              </div>
+
+                              <div className="rounded-lg bg-white p-3">
+                                <p className="text-xs text-slate-500">Gateway Transaction Date</p>
+
+                                <p className="mt-1 text-sm font-medium text-slate-900">
+                                  {formatDate(gateway.transactionDate)}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="mt-5">
+                              <h5 className="text-sm font-semibold text-slate-800">
+                                Reference Matching
+                              </h5>
+
+                              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                                {[
+                                  {
+                                    label: 'Transaction / Session Identity',
+                                    matched: gateway.identityMatches,
+                                  },
+                                  {
+                                    label: 'Amount',
+                                    matched: gateway.amountMatches,
+                                  },
+                                  {
+                                    label: 'Currency',
+                                    matched: gateway.currencyMatches,
+                                  },
+                                  {
+                                    label: 'Order / Payment / Buyer References',
+                                    matched: gateway.referencesMatch,
+                                  },
+                                ].map(item => (
+                                  <div
+                                    key={item.label}
+                                    className="flex items-center justify-between gap-3 rounded-lg bg-white p-3"
+                                  >
+                                    <span className="text-xs text-slate-600">
+                                      {item.label}
+                                    </span>
+
+                                    <span
+                                      className={
+                                        'shrink-0 text-xs font-semibold ' +
+                                        (item.matched
+                                          ? 'text-emerald-700'
+                                          : 'text-rose-700')
+                                      }
+                                    >
+                                      {item.matched ? 'Match' : 'Not matched'}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+
+                            {gateway.mismatchReasons.length > 0 && (
+                              <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4">
+                                <h5 className="text-sm font-semibold text-amber-950">
+                                  Mismatch / Query Details
+                                </h5>
+
+                                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-amber-900">
+                                  {gateway.mismatchReasons.map((reason, index) => (
+                                    <li key={index}>{reason}</li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
+
+                            {gateway.matches && (
+                              <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm leading-6 text-emerald-900">
+                                The returned transaction metadata matches the stored references.
+                                This does not by itself establish that the Payment was successful.
+                              </p>
+                            )}
+
+                            <div className="mt-5 rounded-lg border border-slate-200 bg-white p-4">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                Recommended Next Step
+                              </p>
+
+                              <p className="mt-1 font-bold text-slate-900">
+                                {formatLabel(gatewayQueryResult.recommendedNextStep)}
+                              </p>
+
+                              <p className="mt-2 text-sm leading-6 text-slate-600">
+                                This is an administrative recommendation only. No Payment,
+                                Order, Cart or Audit status was changed.
+                              </p>
+                            </div>
+
+                            {gatewayQueryResult.order && (
+                              <div className="mt-4 text-xs leading-5 text-slate-500">
+                                Order status: {formatLabel(gatewayQueryResult.order.orderStatus)}
+                                {' · '}
+                                Payment status:{' '}
+                                {formatLabel(gatewayQueryResult.order.paymentStatus)}
+                              </div>
+                            )}
+
+                            <p className="mt-4 text-xs leading-5 text-slate-500">
+                              {gatewayQueryResult.message}
+                            </p>
+                          </>
+                        );
+                      })()}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {attempt.status === 'expired' &&
+                order?.orderStatus === 'expired' &&
+                order.paymentStatus === 'expired' &&
+                gatewayQueryResult?.attempt.id === attempt.id &&
+                gatewayQueryResult.gateway.found &&
+                !gatewayQueryResult.gateway.ambiguous &&
+                gatewayQueryResult.gateway.matches &&
+                gatewayQueryResult.gateway.status === 'PENDING' && (
+                  <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+                    <h3 className="text-lg font-bold text-amber-950">
+                      Hold Pending Payment
+                    </h3>
+
+                    <p className="mt-2 text-sm leading-6 text-amber-900">
+                      SSLCOMMERZ currently reports PENDING and the transaction references match.
+                      Place the expired Order on Payment Review Hold to prevent a new Checkout
+                      while this Gateway transaction remains unresolved.
+                    </p>
+
+                    <p className="mt-3 text-sm font-medium text-amber-950">
+                      Order will remain Expired. Payment Status will become Review Required.
+                      This action does not mark the Payment as successful.
+                    </p>
+
+                    <label className="mt-4 block">
+                      <span className="mb-1.5 block text-sm font-semibold text-amber-950">
+                        Administrative Hold Reason
+                      </span>
+
+                      <textarea
+                        value={gatewayHoldNote}
+                        onChange={event => setGatewayHoldNote(event.target.value)}
+                        minLength={20}
+                        maxLength={1000}
+                        rows={3}
+                        disabled={busyAction !== null}
+                        placeholder="Explain why this matching Pending Gateway transaction needs to remain on Hold..."
+                        className="w-full resize-y rounded-xl border border-amber-300 bg-white px-3 py-3 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100 disabled:bg-slate-100"
+                      />
+
+                      <span className="mt-1 block text-right text-xs text-amber-800">
+                        {gatewayHoldNote.length}/1000 characters
+                      </span>
+                    </label>
+
+                    <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-300 bg-white p-4">
+                      <input
+                        type="checkbox"
+                        checked={gatewayHoldConfirmed}
+                        onChange={event => setGatewayHoldConfirmed(event.target.checked)}
+                        disabled={busyAction !== null}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-amber-700"
+                      />
+
+                      <span className="text-sm leading-6 text-slate-700">
+                        I confirm that the Gateway returned a matching PENDING transaction
+                        and authorize placing this Order on Payment Review Hold.
+                      </span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleGatewayHold()}
+                      disabled={
+                        busyAction !== null ||
+                        !gatewayHoldConfirmed ||
+                        gatewayHoldNote.trim().length < 20
+                      }
+                      className="mt-4 w-full rounded-xl bg-amber-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-amber-900 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {busyAction === 'gateway-hold'
+                        ? 'Verifying Gateway and Applying Hold...'
+                        : 'Verify Again & Hold Payment'}
+                    </button>
+                  </section>
+                )}
+
+              {attempt.status === 'expired' &&
+                order?.orderStatus === 'expired' &&
+                order.paymentStatus === 'review_required' &&
+                gatewayQueryResult?.attempt.id === attempt.id &&
+                gatewayQueryResult.gateway.found &&
+                !gatewayQueryResult.gateway.ambiguous &&
+                gatewayQueryResult.gateway.matches &&
+                gatewayQueryResult.gateway.status === 'FAILED' && (
+                  <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h3 className="text-lg font-bold text-slate-900">
+                      Release Failed Payment Hold
+                    </h3>
+
+                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                      SSLCOMMERZ reports a matching FAILED transaction. The server will query
+                      the Gateway again and check for other unresolved or already paid Attempts
+                      before releasing the Buyer&apos;s Checkout restriction.
+                    </p>
+
+                    <label className="mt-4 block">
+                      <span className="mb-1.5 block text-sm font-semibold text-slate-700">
+                        Administrative Release Reason
+                      </span>
+
+                      <textarea
+                        value={gatewayReleaseNote}
+                        onChange={event => setGatewayReleaseNote(event.target.value)}
+                        minLength={20}
+                        maxLength={1000}
+                        rows={3}
+                        disabled={busyAction !== null}
+                        placeholder="Explain why the failed Gateway transaction is safe to release..."
+                        className="w-full resize-y rounded-xl border border-slate-300 px-3 py-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
+                      />
+
+                      <span className="mt-1 block text-right text-xs text-slate-400">
+                        {gatewayReleaseNote.length}/1000 characters
+                      </span>
+                    </label>
+
+                    <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4">
+                      <input
+                        type="checkbox"
+                        checked={gatewayReleaseConfirmed}
+                        onChange={event => setGatewayReleaseConfirmed(event.target.checked)}
+                        disabled={busyAction !== null}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-blue-700"
+                      />
+
+                      <span className="text-sm leading-6 text-slate-700">
+                        I confirm that SSLCOMMERZ reports FAILED and authorize releasing
+                        this Buyer&apos;s Payment Review Hold.
+                      </span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleGatewayRelease()}
+                      disabled={
+                        busyAction !== null ||
+                        !gatewayReleaseConfirmed ||
+                        gatewayReleaseNote.trim().length < 20
+                      }
+                      className="mt-4 w-full rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {busyAction === 'gateway-release'
+                        ? 'Verifying Gateway and Releasing Hold...'
+                        : 'Verify Again & Release Hold'}
+                    </button>
+                  </section>
+                )}
 
               {attempt.status === 'review_required' && (
                 <>
