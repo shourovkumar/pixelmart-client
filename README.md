@@ -91,7 +91,8 @@ Open .env.local and configure the values:
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| NEXT_PUBLIC_API_URL | Yes | Backend base URL, for example http://localhost:5000. Do not append /api. |
+| NEXT_PUBLIC_API_URL | Yes | Browser API origin. Locally use http://localhost:5000. On Vercel use the exact frontend production origin. |
+| PIXELMART_BACKEND_URL | Yes for deployment | Server-side rewrite destination. Use the Render API URL. Never prefix it with NEXT_PUBLIC_. |
 | NEXT_PUBLIC_SUPABASE_URL | Yes for uploads | Supabase project URL. |
 | NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Yes for uploads | Supabase publishable key. Never put a Supabase secret key here. |
 | NEXT_PUBLIC_SUPPORT_EMAIL | Optional | Support email displayed by the contact experience. |
@@ -125,10 +126,14 @@ The frontend can be deployed as a Next.js project on Vercel.
 2. Keep the project root at the repository root.
 3. Use the default Next.js framework configuration.
 4. Add the frontend environment variables from the table above.
-5. Set NEXT_PUBLIC_API_URL to the public HTTPS URL of the deployed backend.
-6. Deploy the project.
+5. Set PIXELMART_BACKEND_URL to the public HTTPS URL of the Render backend:
+   https://pixelmart-server-mnyp.onrender.com
+6. Set NEXT_PUBLIC_API_URL to the exact production URL assigned to this Vercel frontend, for example https://your-project.vercel.app. Do not set it to the Render URL.
+7. Deploy the project.
 
-The backend must also be configured for the deployed frontend origin. Set CLIENT_URL in the backend environment to the exact frontend URL, and set BETTER_AUTH_URL to the backend URL.
+The Next.js rewrite forwards browser requests from /api/* to PIXELMART_BACKEND_URL. This keeps API and Better Auth requests on the frontend origin, while the backend remains on Render.
+
+The backend must also be configured for the deployed frontend origin. Set CLIENT_URL in the Render environment to the exact Vercel production URL, and keep BETTER_AUTH_URL set to the Render backend URL.
 
 NEXT_PUBLIC_ variables are included in the browser bundle. Never store private credentials, database connection strings, payment passwords, or Supabase secret keys in frontend environment variables.
 
