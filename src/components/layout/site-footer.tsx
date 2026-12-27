@@ -12,8 +12,8 @@ const footerGroups = [
   {
     title: 'Company',
     links: [
-      { label: 'About PixelMart', href: '/#why-pixelmart' },
-      { label: 'Contact', href: 'mailto:' },
+      { label: 'About PixelMart', href: '/about' },
+      { label: 'Contact', href: '/contact' },
     ],
   },
   {
