@@ -190,6 +190,7 @@ export default function PublicProductDetails({
   const {
     accountRole,
     accountChecked,
+    cart,
     addItem,
   } = useCart();
 
@@ -294,6 +295,15 @@ export default function PublicProductDetails({
   // The Product is guaranteed to exist after the loading/error checks.
   const currentProduct = product;
 
+  // Keep the button synchronized with the shared Buyer Cart.
+  const isInCart =
+    accountRole === 'buyer' &&
+    Boolean(
+      cart?.items.some(
+        item => item.productId === currentProduct.id,
+      ),
+    );
+
   // Add the current Product to the authenticated Buyer's Cart.
   async function handleAddToCart() {
     // Avoid sending a request before account verification finishes.
@@ -317,6 +327,12 @@ export default function PublicProductDetails({
     // Only Buyers can use the Shopping Cart.
     if (accountRole !== 'buyer') {
       toast.error('Only Buyer accounts can add products to the cart.');
+      return;
+    }
+
+    // Prevent duplicate additions.
+    if (isInCart) {
+      toast.info('This product is already in your cart.');
       return;
     }
 
@@ -578,17 +594,19 @@ export default function PublicProductDetails({
                 <button
                   type="button"
                   onClick={() => void handleAddToCart()}
-                  disabled={addingToCart}
+                  disabled={addingToCart || isInCart}
                   className="w-full rounded-xl border border-teal-500 bg-white px-6 py-4 text-sm font-bold text-teal-800 transition hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {addingToCart
                     ? 'Adding to Cart...'
-                    : 'Add to Cart'}
+                    : isInCart
+                      ? 'Added to Cart ✓'
+                      : 'Add to Cart'}
                 </button>
 
                 <p className="text-center text-xs leading-6 text-slate-400">
-                  Add this digital product to your cart. Secure checkout
-                  and payment will be available in a later phase.
+                  Add this product to your cart. Review your items and continue
+                  to checkout from your shopping cart.
                 </p>
               </div>
             </div>
