@@ -248,6 +248,13 @@ export default function SiteHeader() {
               </div>
 
               <Link
+                href="/profile"
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-[#101b32] transition hover:border-teal-300 hover:bg-teal-50"
+              >
+                Profile
+              </Link>
+
+              <Link
                 href={dashboardRoutes[user.role]}
                 className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-[#101b32] transition hover:border-teal-300 hover:bg-teal-50"
               >
@@ -346,6 +353,14 @@ export default function SiteHeader() {
                     {user.role}
                   </p>
                 </div>
+
+                <Link
+                  href="/profile"
+                  onClick={closeMenu}
+                  className="block rounded-xl border border-slate-200 px-4 py-3 text-center text-sm font-semibold text-[#101b32]"
+                >
+                  My Profile
+                </Link>
 
                 <Link
                   href={dashboardRoutes[user.role]}
