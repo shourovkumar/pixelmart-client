@@ -168,7 +168,7 @@ export default function SiteHeader() {
     { label: 'Explore Products', href: '/products' },
     {
       label: 'Become a Seller',
-      href: '/#become-a-creator',
+      href: '/become-a-seller',
     },
   ];
 

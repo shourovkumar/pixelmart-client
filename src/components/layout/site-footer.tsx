@@ -5,7 +5,7 @@ const footerGroups = [
     title: 'Marketplace',
     links: [
       { label: 'Explore Products', href: '/products' },
-      { label: 'Become a Seller', href: '/#become-a-creator' },
+      { label: 'Become a Seller', href: '/become-a-seller' },
       { label: 'How It Works', href: '/#how-it-works' },
     ],
   },
