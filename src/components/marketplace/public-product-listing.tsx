@@ -64,6 +64,9 @@ interface ApiResponse<T> {
 interface ProductListData {
   products: MarketplaceProduct[];
   pagination: Pagination;
+  filters?: {
+    availableFileTypes?: string[];
+  };
 }
 
 interface PublicProductListingProps {
@@ -248,6 +251,15 @@ export default function PublicProductListing({
 
   const [sort, setSort] = useState<SortOption>('newest');
 
+  const [fileType, setFileType] = useState('');
+  const [minPriceInput, setMinPriceInput] = useState('');
+  const [maxPriceInput, setMaxPriceInput] = useState('');
+  const [appliedMinPrice, setAppliedMinPrice] = useState('');
+  const [appliedMaxPrice, setAppliedMaxPrice] = useState('');
+  const [minRating, setMinRating] = useState('');
+  const [availableFileTypes, setAvailableFileTypes] = useState<string[]>([]);
+  const [refreshKey, setRefreshKey] = useState(0);
+
   const [page, setPage] = useState(1);
 
   const [loading, setLoading] = useState(true);
@@ -275,6 +287,22 @@ export default function PublicProductListing({
 
         if (category) {
           query.set('category', category);
+        }
+
+        if (fileType) {
+          query.set('fileType', fileType);
+        }
+
+        if (appliedMinPrice !== '') {
+          query.set('minPrice', appliedMinPrice);
+        }
+
+        if (appliedMaxPrice !== '') {
+          query.set('maxPrice', appliedMaxPrice);
+        }
+
+        if (minRating !== '') {
+          query.set('minRating', minRating);
         }
 
         const response = await fetch(
@@ -306,6 +334,9 @@ export default function PublicProductListing({
 
         setProducts(result.data.products);
         setPagination(result.data.pagination);
+        setAvailableFileTypes(
+          result.data.filters?.availableFileTypes ?? [],
+        );
       } catch (caughtError) {
         if (
           caughtError instanceof Error &&
@@ -336,13 +367,25 @@ export default function PublicProductListing({
     void loadProducts();
 
     return () => controller.abort();
-  }, [appliedSearch, category, sort, page]);
+  }, [
+    appliedSearch,
+    category,
+    sort,
+    fileType,
+    appliedMinPrice,
+    appliedMaxPrice,
+    minRating,
+    page,
+    refreshKey,
+  ]);
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setPage(1);
     setAppliedSearch(searchInput.trim());
+    setAppliedMinPrice(minPriceInput.trim());
+    setAppliedMaxPrice(maxPriceInput.trim());
   }
 
   function handleClearFilters() {
@@ -350,6 +393,12 @@ export default function PublicProductListing({
     setAppliedSearch('');
     setCategory('');
     setSort('newest');
+    setFileType('');
+    setMinPriceInput('');
+    setMaxPriceInput('');
+    setAppliedMinPrice('');
+    setAppliedMaxPrice('');
+    setMinRating('');
     setPage(1);
   }
 
@@ -362,6 +411,15 @@ export default function PublicProductListing({
     pagination.currentPage * PAGE_SIZE,
     pagination.total,
   );
+
+  const hasActiveFilters =
+    appliedSearch !== '' ||
+    category !== '' ||
+    sort !== 'newest' ||
+    fileType !== '' ||
+    appliedMinPrice !== '' ||
+    appliedMaxPrice !== '' ||
+    minRating !== '';
 
   return (
     <div className="space-y-8">
@@ -441,7 +499,104 @@ export default function PublicProductListing({
             </select>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 lg:col-span-4">
+          <div className="grid gap-5 border-t border-slate-100 pt-5 sm:grid-cols-2 lg:col-span-4 lg:grid-cols-4">
+          <div>
+            <label
+              htmlFor="marketplace-file-type"
+              className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500"
+            >
+              File Type
+            </label>
+
+            <select
+              id="marketplace-file-type"
+              value={fileType}
+              onChange={(event) => {
+                setFileType(event.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+            >
+              <option value="">All file types</option>
+
+              {availableFileTypes.map((item) => (
+                <option key={item} value={item}>
+                  {item.toUpperCase()}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="marketplace-min-price"
+              className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500"
+            >
+              Minimum Price ($)
+            </label>
+
+            <input
+              id="marketplace-min-price"
+              type="number"
+              min={0}
+              max={maxPriceInput !== '' ? Number(maxPriceInput) : 1000000}
+              step="0.01"
+              value={minPriceInput}
+              onChange={(event) => setMinPriceInput(event.target.value)}
+              placeholder="No minimum"
+              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="marketplace-max-price"
+              className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500"
+            >
+              Maximum Price ($)
+            </label>
+
+            <input
+              id="marketplace-max-price"
+              type="number"
+              min={minPriceInput !== '' ? Number(minPriceInput) : 0}
+              max={1000000}
+              step="0.01"
+              value={maxPriceInput}
+              onChange={(event) => setMaxPriceInput(event.target.value)}
+              placeholder="No maximum"
+              className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-800 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="marketplace-min-rating"
+              className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500"
+            >
+              Minimum Rating
+            </label>
+
+            <select
+              id="marketplace-min-rating"
+              value={minRating}
+              onChange={(event) => {
+                setMinRating(event.target.value);
+                setPage(1);
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+            >
+              <option value="">Any rating</option>
+              <option value="1">1.0+ stars</option>
+              <option value="2">2.0+ stars</option>
+              <option value="3">3.0+ stars</option>
+              <option value="4">4.0+ stars</option>
+              <option value="5">5.0 stars</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 lg:col-span-4">
             <button
               type="submit"
               disabled={loading}
@@ -495,10 +650,10 @@ export default function PublicProductListing({
 
           <button
             type="button"
-            onClick={() => setPage((current) => current)}
+            onClick={() => setRefreshKey((current) => current + 1)}
             className="mt-4 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-800"
           >
-            Please change a filter to retry
+            Try Again
           </button>
         </div>
       )}
@@ -531,18 +686,18 @@ export default function PublicProductListing({
           </div>
 
           <h3 className="mt-6 text-xl font-bold text-[#101b32]">
-            {appliedSearch || category
+            {hasActiveFilters
               ? 'No matching products found.'
               : 'Our marketplace collection is getting ready.'}
           </h3>
 
           <p className="mx-auto mt-3 max-w-lg text-sm leading-7 text-slate-500">
-            {appliedSearch || category
+            {hasActiveFilters
               ? 'Try another search term or category to discover available digital resources.'
               : 'Approved digital products will appear here as creators publish their work.'}
           </p>
 
-          {(appliedSearch || category || sort !== 'newest') && (
+          {hasActiveFilters && (
             <button
               type="button"
               onClick={handleClearFilters}
