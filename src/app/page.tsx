@@ -1,6 +1,7 @@
 import Link from 'next/link';
 
 import HomeProductGrid from '../components/marketplace/home-product-grid';
+import AIProductRecommendations from '../components/marketplace/ai-product-recommendations';
 
 const categories = [
   {
@@ -320,6 +321,9 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* AI Product Recommendations */}
+      <AIProductRecommendations />
 
       {/* Categories */}
       <section
