@@ -18,6 +18,18 @@ interface BuyerOrderDetailsResponse {
   };
 }
 
+interface BuyerProductDownloadResponse {
+  success?: boolean;
+  message?: string;
+  data?: {
+    downloadUrl?: string;
+    expiresInSeconds?: number;
+    fileName?: string;
+    contentType?: string;
+    sizeBytes?: number;
+  };
+}
+
 function formatCurrency(value: number, currency: string): string {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -170,6 +182,14 @@ export default function BuyerOrderDetails() {
 
   const [retryKey, setRetryKey] = useState(0);
 
+  // Track the Product currently being downloaded.
+  const [downloadingProductId, setDownloadingProductId] =
+    useState<string | null>(null);
+
+  // Keep download errors separate for each purchased Product.
+  const [downloadErrors, setDownloadErrors] =
+    useState<Record<string, string>>({});
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -223,6 +243,7 @@ export default function BuyerOrderDetails() {
         }
 
         setOrder(payload.data.order);
+        setDownloadErrors({});
         setStatus('ready');
       } catch (requestError) {
         if (
@@ -255,6 +276,109 @@ export default function BuyerOrderDetails() {
     setRetryKey((current) => current + 1);
   }
 
+  // Request a short-lived private download URL.
+  // Authorization is always checked again by the Backend.
+  async function handleProductDownload(productId: string) {
+    if (
+      !order ||
+      order.paymentStatus !== 'paid' ||
+      order.orderStatus !== 'completed'
+    ) {
+      return;
+    }
+
+    if (downloadingProductId !== null) {
+      return;
+    }
+
+    setDownloadErrors((current) => {
+      const updated = { ...current };
+      delete updated[productId];
+      return updated;
+    });
+
+    setDownloadingProductId(productId);
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/orders/${encodeURIComponent(order.id)}/items/${encodeURIComponent(productId)}/download`,
+        {
+          method: 'GET',
+          credentials: 'include',
+          cache: 'no-store',
+          headers: {
+            Accept: 'application/json',
+          },
+        },
+      );
+
+      const payload = (await response
+        .json()
+        .catch(() => null)) as BuyerProductDownloadResponse | null;
+
+      if (response.status === 401) {
+        router.replace(
+          `/login?callbackURL=${encodeURIComponent(
+            `/dashboard/buyer/orders/${order.id}`,
+          )}`,
+        );
+        return;
+      }
+
+      if (
+        !response.ok ||
+        !payload?.success ||
+        !payload.data?.downloadUrl
+      ) {
+        throw new Error(
+          payload?.message ||
+            'Unable to generate your Product download link.',
+        );
+      }
+
+      // Only allow secure HTTPS Storage URLs.
+      // The Storage URL itself is supplied by the Backend.
+      let downloadUrl: URL;
+
+      try {
+        downloadUrl = new URL(payload.data.downloadUrl);
+      } catch {
+        throw new Error('The server returned an invalid download link.');
+      }
+
+      if (downloadUrl.protocol !== 'https:') {
+        throw new Error('The download link is not secure. Download was blocked.');
+      }
+
+      // Use a temporary anchor to open the signed download URL.
+      // No private Storage Key is exposed to the browser.
+      const anchor = document.createElement('a');
+
+      anchor.href = downloadUrl.toString();
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.style.display = 'none';
+
+      document.body.appendChild(anchor);
+
+      try {
+        anchor.click();
+      } finally {
+        anchor.remove();
+      }
+    } catch (requestError) {
+      setDownloadErrors((current) => ({
+        ...current,
+        [productId]:
+          requestError instanceof Error
+            ? requestError.message
+            : 'Something went wrong while preparing your download.',
+      }));
+    } finally {
+      setDownloadingProductId(null);
+    }
+  }
+
   if (status === 'loading') {
     return <DetailsLoadingState />;
   }
@@ -277,6 +401,15 @@ export default function BuyerOrderDetails() {
       />
     );
   }
+
+  // Both states must match before the Download UI is enabled.
+  const canDownload =
+    order.paymentStatus === 'paid' &&
+    order.orderStatus === 'completed';
+
+  const fullyRefunded =
+    order.paymentStatus === 'refunded' ||
+    order.orderStatus === 'refunded';
 
   return (
     <main className="min-h-[60vh] bg-[#f4f6fa] px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
@@ -333,80 +466,198 @@ export default function BuyerOrderDetails() {
             </div>
 
             <div className="space-y-4">
-              {order.items.map((item, index) => (
-                <article
-                  key={`${item.productId}-${index}`}
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
-                >
-                  <div className="flex flex-col gap-4 sm:flex-row">
-                    <div className="aspect-[16/10] w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-32 sm:w-40">
-                      {item.thumbnailUrl ? (
-                        <img
-                          src={item.thumbnailUrl}
-                          alt={item.productName}
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover"
-                        />
+              {order.items.map((item, index) => {
+                const isDownloading =
+                  downloadingProductId === item.productId;
+
+                const downloadError =
+                  downloadErrors[item.productId];
+
+                return (
+                  <article
+                    key={`${item.productId}-${index}`}
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+                  >
+                    <div className="flex flex-col gap-4 sm:flex-row">
+                      <div className="aspect-[16/10] w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-32 sm:w-40">
+                        {item.thumbnailUrl ? (
+                          <img
+                            src={item.thumbnailUrl}
+                            alt={item.productName}
+                            referrerPolicy="no-referrer"
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-full items-center justify-center text-3xl text-slate-300">
+                            ◇
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-bold text-teal-800">
+                              {item.category}
+                            </span>
+
+                            <span className="text-[10px] font-bold uppercase text-slate-400">
+                              {item.fileType}
+                            </span>
+                          </div>
+
+                          <h3 className="mt-3 text-base font-bold leading-snug text-[#101b32]">
+                            {item.productName}
+                          </h3>
+
+                          <p className="mt-2 text-xs leading-6 text-slate-500">
+                            {item.shortDescription}
+                          </p>
+
+                          <p className="mt-2 text-xs text-slate-400">
+                            Seller: {item.seller.name}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                          <p className="text-xs text-slate-500">
+                            Quantity: {item.quantity}
+                          </p>
+
+                          <div className="text-right">
+                            {item.discountUnitPrice !== null &&
+                              item.discountUnitPrice < item.regularUnitPrice && (
+                                <p className="text-xs text-slate-400 line-through">
+                                  {formatCurrency(
+                                    item.regularUnitPrice,
+                                    order.currency,
+                                  )}
+                                </p>
+                              )}
+
+                            <p className="text-base font-extrabold text-[#101b32]">
+                              {formatCurrency(
+                                item.lineTotal,
+                                order.currency,
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Purchase-authorized Download */}
+                    <div className="mt-4 border-t border-slate-100 pt-4">
+                      {canDownload ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleProductDownload(item.productId)
+                            }
+                            disabled={downloadingProductId !== null}
+                            aria-busy={isDownloading}
+                            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#101b32] px-5 py-3 text-sm font-bold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+                          >
+                            {isDownloading ? (
+                              <>
+                                <svg
+                                  className="h-4 w-4 animate-spin"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  aria-hidden="true"
+                                >
+                                  <circle
+                                    cx="12"
+                                    cy="12"
+                                    r="9"
+                                    stroke="currentColor"
+                                    strokeWidth="3"
+                                    opacity="0.25"
+                                  />
+                                  <path
+                                    d="M21 12a9 9 0 0 0-9-9"
+                                    stroke="currentColor"
+                                    strokeWidth="3"
+                                    strokeLinecap="round"
+                                  />
+                                </svg>
+
+                                Preparing Download...
+                              </>
+                            ) : (
+                              <>
+                                <span aria-hidden="true">↓</span>
+                                Download Product
+                              </>
+                            )}
+                          </button>
+
+                          <p className="mt-2 text-xs leading-5 text-slate-400">
+                            Your purchase is verified securely before a temporary
+                            private download link is generated.
+                          </p>
+
+                          {downloadError && (
+                            <div
+                              role="alert"
+                              className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3"
+                            >
+                              <p className="text-sm leading-6 text-rose-800">
+                                {downloadError}
+                              </p>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleProductDownload(item.productId)
+                                }
+                                disabled={downloadingProductId !== null}
+                                className="mt-2 text-xs font-bold text-rose-800 underline disabled:opacity-50"
+                              >
+                                Try Download Again
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      ) : fullyRefunded ? (
+                        <div className="rounded-xl border border-blue-200 bg-blue-50 p-4">
+                          <p className="text-sm font-bold text-blue-900">
+                            Download Access Revoked
+                          </p>
+
+                          <p className="mt-1 text-xs leading-6 text-blue-800">
+                            This Order has been fully refunded. Product downloads
+                            are no longer available.
+                          </p>
+                        </div>
+                      ) : order.paymentStatus === 'review_required' ? (
+                        <div className="rounded-xl border border-violet-200 bg-violet-50 p-4">
+                          <p className="text-sm font-bold text-violet-900">
+                            Payment Under Review
+                          </p>
+
+                          <p className="mt-1 text-xs leading-6 text-violet-800">
+                            Downloads are temporarily unavailable while the
+                            Payment is being reviewed.
+                          </p>
+                        </div>
                       ) : (
-                        <div className="flex h-full items-center justify-center text-3xl text-slate-300">
-                          ◇
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                          <p className="text-sm font-bold text-amber-900">
+                            Download Not Available Yet
+                          </p>
+
+                          <p className="mt-1 text-xs leading-6 text-amber-800">
+                            Complete and verify the payment for this Order to
+                            unlock your purchased Product downloads.
+                          </p>
                         </div>
                       )}
                     </div>
-
-                    <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
-                      <div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="rounded-full bg-teal-50 px-2.5 py-1 text-[10px] font-bold text-teal-800">
-                            {item.category}
-                          </span>
-
-                          <span className="text-[10px] font-bold uppercase text-slate-400">
-                            {item.fileType}
-                          </span>
-                        </div>
-
-                        <h3 className="mt-3 text-base font-bold leading-snug text-[#101b32]">
-                          {item.productName}
-                        </h3>
-
-                        <p className="mt-2 text-xs leading-6 text-slate-500">
-                          {item.shortDescription}
-                        </p>
-
-                        <p className="mt-2 text-xs text-slate-400">
-                          Seller: {item.seller.name}
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-                        <p className="text-xs text-slate-500">
-                          Quantity: {item.quantity}
-                        </p>
-
-                        <div className="text-right">
-                          {item.discountUnitPrice !== null &&
-                            item.discountUnitPrice < item.regularUnitPrice && (
-                              <p className="text-xs text-slate-400 line-through">
-                                {formatCurrency(
-                                  item.regularUnitPrice,
-                                  order.currency,
-                                )}
-                              </p>
-                            )}
-
-                          <p className="text-base font-extrabold text-[#101b32]">
-                            {formatCurrency(
-                              item.lineTotal,
-                              order.currency,
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           </section>
 
@@ -465,23 +716,24 @@ export default function BuyerOrderDetails() {
               </p>
             </div>
 
-            {order.orderStatus === 'pending_payment' && order.paymentStatus === 'pending' && (
-              <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
-                <p className="text-xs font-bold text-amber-900">
-                  Payment Pending
-                </p>
+            {order.orderStatus === 'pending_payment' &&
+              order.paymentStatus === 'pending' && (
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                  <p className="text-xs font-bold text-amber-900">
+                    Payment Pending
+                  </p>
 
-                <p className="mt-2 text-xs leading-6 text-amber-800">
-                  This Order is awaiting payment. Complete the secure payment form
-                  below to open the SSLCOMMERZ hosted checkout. Your Order
-                  will be marked as paid only after server-side verification.
-                </p>
+                  <p className="mt-2 text-xs leading-6 text-amber-800">
+                    This Order is awaiting payment. Complete the secure payment form
+                    below to open the SSLCOMMERZ hosted checkout. Your Order
+                    will be marked as paid only after server-side verification.
+                  </p>
 
-                <p className="mt-3 text-xs font-semibold text-amber-900">
-                  Order expires: {formatDate(order.expiresAt)}
-                </p>
-              </div>
-            )}
+                  <p className="mt-3 text-xs font-semibold text-amber-900">
+                    Order expires: {formatDate(order.expiresAt)}
+                  </p>
+                </div>
+              )}
 
             {order.paymentStatus === 'review_required' && (
               <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50 p-4">
@@ -520,6 +772,19 @@ export default function BuyerOrderDetails() {
                   </Link>
                 </div>
               )}
+
+            {fullyRefunded && (
+              <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4">
+                <p className="text-xs font-bold text-blue-900">
+                  Order Fully Refunded
+                </p>
+
+                <p className="mt-2 text-xs leading-6 text-blue-800">
+                  The full refund has been confirmed. Access to purchased
+                  digital downloads has been revoked.
+                </p>
+              </div>
+            )}
 
             <div className="mt-5 border-t border-slate-100 pt-5">
               <p className="text-[11px] leading-6 text-slate-400">

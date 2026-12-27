@@ -18,7 +18,8 @@ type PaymentReviewStatus =
   | 'failed'
   | 'cancelled'
   | 'expired'
-  | 'review_required';
+  | 'review_required'
+  | 'refunded';
 
 type StatusFilter = 'review_required' | 'all';
 
@@ -221,13 +222,70 @@ interface PaymentFulfillmentResult {
   paidAt: string;
 }
 
+interface CallbackRecoveryResult {
+  attemptId: string;
+  orderId: string;
+  orderNumber: string;
+  transactionId: string;
+  orderStatus: 'pending_payment' | 'expired';
+  paymentStatus: 'review_required';
+  attemptStatus: 'review_required';
+  gatewayStatus: 'VALID' | 'VALIDATED';
+  validationId: string;
+  bankTransactionId: string;
+  riskLevel: 0 | 1;
+  auditId: string;
+}
+
+type PaymentRefundStatus =
+  | 'initiating'
+  | 'processing'
+  | 'refunded'
+  | 'failed'
+  | 'needs_review';
+
+interface PaymentRefundItem {
+  id: string;
+  refundTransactionId: string;
+  refundReferenceId: string | null;
+  amount: number;
+  currency: string;
+  reason: string;
+  status: PaymentRefundStatus;
+  gatewayStatus: string | null;
+  errorReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  initiatedAt: string | null;
+  completedAt: string | null;
+}
+
+interface PaymentRefundHistoryData {
+  items: PaymentRefundItem[];
+  currency: string;
+  originalAmount: number;
+  totalRefunded: number;
+  reservedAmount: number;
+  remainingRefundable: number;
+}
+
+interface PaymentRefundStatusCheckData {
+  refund: PaymentRefundItem;
+  totalRefunded: number;
+  remainingRefundable: number;
+  fullyRefunded: boolean;
+}
+
 type BusyAction =
+  | 'callback-recovery'
   | 'gateway-query'
   | 'gateway-hold'
   | 'gateway-release'
   | 'revalidate'
   | 'manual'
   | 'fulfill'
+  | 'refund-initiate'
+  | 'refund-status'
   | null;
 
 function getErrorMessage(error: unknown): string {
@@ -294,6 +352,8 @@ function formatLabel(value: string): string {
 function getStatusClasses(status: string): string {
   switch (status) {
     case 'review_required':
+    case 'needs_review':
+    case 'initiating':
       return 'bg-amber-100 text-amber-800';
 
     case 'paid':
@@ -341,6 +401,10 @@ export default function AdminPaymentReviews() {
 
   const [gatewayQueryError, setGatewayQueryError] = useState<string | null>(null);
 
+  const [recoveryValidationId, setRecoveryValidationId] = useState('');
+  const [recoveryNote, setRecoveryNote] = useState('');
+  const [recoveryConfirmed, setRecoveryConfirmed] = useState(false);
+
   const [gatewayHoldNote, setGatewayHoldNote] = useState('');
   const [gatewayHoldConfirmed, setGatewayHoldConfirmed] = useState(false);
 
@@ -357,6 +421,16 @@ export default function AdminPaymentReviews() {
   const [fulfillmentNote, setFulfillmentNote] = useState('');
 
   const [fulfillmentConfirmed, setFulfillmentConfirmed] = useState(false);
+
+  const [refundHistory, setRefundHistory] =
+    useState<PaymentRefundHistoryData | null>(null);
+  const [refundHistoryLoading, setRefundHistoryLoading] = useState(false);
+  const [refundHistoryError, setRefundHistoryError] = useState<string | null>(null);
+  const [refundAmount, setRefundAmount] = useState('');
+  const [refundReason, setRefundReason] = useState('');
+  const [refundConfirmed, setRefundConfirmed] = useState(false);
+  const refundIdempotencyKeyRef = useRef<string | null>(null);
+  const refundRequestFingerprintRef = useRef<string | null>(null);
 
   const loadQueue = useCallback(async () => {
     setQueueLoading(true);
@@ -390,11 +464,40 @@ export default function AdminPaymentReviews() {
         `/api/admin/payments/reviews/${encodeURIComponent(attemptId)}`,
       );
 
-      setDetails(data);
+      if (selectedAttemptIdRef.current === attemptId) {
+        setDetails(data);
+      }
     } catch (error) {
-      setDetailsError(getErrorMessage(error));
+      if (selectedAttemptIdRef.current === attemptId) {
+        setDetailsError(getErrorMessage(error));
+      }
     } finally {
-      setDetailsLoading(false);
+      if (selectedAttemptIdRef.current === attemptId) {
+        setDetailsLoading(false);
+      }
+    }
+  }, []);
+
+  const loadRefundHistory = useCallback(async (attemptId: string) => {
+    setRefundHistoryLoading(true);
+    setRefundHistoryError(null);
+
+    try {
+      const data = await apiRequest<PaymentRefundHistoryData>(
+        `/api/admin/payments/reviews/${encodeURIComponent(attemptId)}/refunds`,
+      );
+
+      if (selectedAttemptIdRef.current === attemptId) {
+        setRefundHistory(data);
+      }
+    } catch (error) {
+      if (selectedAttemptIdRef.current === attemptId) {
+        setRefundHistoryError(getErrorMessage(error));
+      }
+    } finally {
+      if (selectedAttemptIdRef.current === attemptId) {
+        setRefundHistoryLoading(false);
+      }
     }
   }, []);
 
@@ -411,6 +514,10 @@ export default function AdminPaymentReviews() {
     setGatewayQueryResult(null);
     setGatewayQueryError(null);
 
+    setRecoveryValidationId('');
+    setRecoveryNote('');
+    setRecoveryConfirmed(false);
+
     setGatewayHoldNote('');
     setGatewayHoldConfirmed(false);
     setGatewayReleaseNote('');
@@ -420,7 +527,16 @@ export default function AdminPaymentReviews() {
     setFulfillmentNote('');
     setFulfillmentConfirmed(false);
 
+    setRefundHistory(null);
+    setRefundHistoryError(null);
+    setRefundAmount('');
+    setRefundReason('');
+    setRefundConfirmed(false);
+    refundIdempotencyKeyRef.current = null;
+    refundRequestFingerprintRef.current = null;
+
     void loadDetails(attemptId);
+    void loadRefundHistory(attemptId);
   };
 
   const handleGatewayQuery = async () => {
@@ -486,6 +602,113 @@ export default function AdminPaymentReviews() {
       if (selectedAttemptIdRef.current === attemptId) {
         setGatewayQueryError(message);
         toast.error(message);
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleCallbackRecovery = async () => {
+    const attemptId = selectedAttemptId;
+    const selectedDetails = details;
+
+    if (
+      !attemptId ||
+      !selectedDetails ||
+      selectedDetails.attempt.id !== attemptId ||
+      !selectedDetails.order
+    ) {
+      toast.error('Select a valid Payment Attempt and Order first.');
+      return;
+    }
+
+    const selectedAttempt = selectedDetails.attempt;
+    const selectedOrder = selectedDetails.order;
+
+    const stateMatches =
+      (selectedAttempt.status === 'pending' &&
+        selectedOrder.orderStatus === 'pending_payment' &&
+        selectedOrder.paymentStatus === 'pending') ||
+      (selectedAttempt.status === 'expired' &&
+        selectedOrder.orderStatus === 'expired' &&
+        selectedOrder.paymentStatus === 'expired');
+
+    if (
+      selectedAttempt.provider !== 'sslcommerz' ||
+      !stateMatches ||
+      selectedAttempt.validationId
+    ) {
+      toast.error(
+        'Recovery is only available for a matching Pending or Expired SSLCOMMERZ Attempt without an existing Validation ID.',
+      );
+      return;
+    }
+
+    const validationId = recoveryValidationId.trim();
+    const note = recoveryNote.trim();
+
+    if (!validationId || validationId.length > 200) {
+      toast.error('Enter a valid SSLCOMMERZ Validation ID.');
+      return;
+    }
+
+    if (note.length < 20 || note.length > 1000) {
+      toast.error('The Recovery note must contain 20 to 1000 characters.');
+      return;
+    }
+
+    if (!recoveryConfirmed) {
+      toast.error('Explicit Admin confirmation is required.');
+      return;
+    }
+
+    setBusyAction('callback-recovery');
+
+    try {
+      const result = await apiRequest<CallbackRecoveryResult>(
+        '/api/admin/payments/reviews/' +
+          encodeURIComponent(attemptId) +
+          '/recover-callback',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            confirmation: true,
+            validationId,
+            note,
+          }),
+        },
+      );
+
+      if (
+        result.attemptId !== attemptId ||
+        result.transactionId !== selectedAttempt.transactionId ||
+        result.attemptStatus !== 'review_required' ||
+        result.paymentStatus !== 'review_required' ||
+        result.validationId !== validationId
+      ) {
+        throw new Error(
+          'The Recovery response did not match the selected Payment Attempt. Refresh and investigate.',
+        );
+      }
+
+      if (selectedAttemptIdRef.current === attemptId) {
+        setRecoveryValidationId('');
+        setRecoveryNote('');
+        setRecoveryConfirmed(false);
+        setValidationReport(null);
+
+        toast.success(
+          'SSLCOMMERZ Validation succeeded. The Order moved to Review Required; it has NOT been marked as paid.',
+        );
+      }
+
+      await Promise.all([
+        loadDetails(attemptId),
+        loadQueue(),
+      ]);
+    } catch (error) {
+      if (selectedAttemptIdRef.current === attemptId) {
+        toast.error(getErrorMessage(error));
       }
     } finally {
       setBusyAction(null);
@@ -762,6 +985,180 @@ export default function AdminPaymentReviews() {
       await Promise.all([loadDetails(selectedAttemptId), loadQueue()]);
     } catch (error) {
       toast.error(getErrorMessage(error));
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleInitiateRefund = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const attemptId = selectedAttemptId;
+    const selectedDetails = details;
+    const selectedAttempt = selectedDetails?.attempt;
+    const amount = Number(refundAmount);
+    const reason = refundReason.trim();
+
+    if (
+      !attemptId ||
+      !selectedAttempt ||
+      selectedDetails?.attempt.id !== attemptId ||
+      selectedAttempt.status !== 'paid' ||
+      selectedDetails.order?.paymentStatus !== 'paid'
+    ) {
+      toast.error('Only a currently paid Order and Payment Attempt can be refunded.');
+      return;
+    }
+
+    if (!selectedAttempt.validationId || !selectedAttempt.bankTransactionId) {
+      toast.error('A verified Gateway Validation ID and Bank Transaction ID are required.');
+      return;
+    }
+
+    if (!refundHistory || refundHistory.remainingRefundable <= 0) {
+      toast.error('No refundable balance is currently available. Refresh Refund History.');
+      return;
+    }
+
+    const amountCents = Math.round(amount * 100);
+    const remainingCents = Math.round(refundHistory.remainingRefundable * 100);
+
+    if (
+      !Number.isFinite(amount) ||
+      amountCents <= 0 ||
+      Math.abs(amount * 100 - amountCents) > 1e-7 ||
+      amountCents > remainingCents
+    ) {
+      toast.error('Enter a valid amount (maximum two decimal places) within the remaining refundable balance.');
+      return;
+    }
+
+    if (reason.length < 20 || reason.length > 255) {
+      toast.error('The Refund reason must contain between 20 and 255 characters.');
+      return;
+    }
+
+    if (!refundConfirmed) {
+      toast.error('Explicit Admin confirmation is required before initiating a Refund.');
+      return;
+    }
+
+    const requestFingerprint = JSON.stringify([amountCents, reason]);
+    let idempotencyKey = refundIdempotencyKeyRef.current;
+
+    if (
+      idempotencyKey &&
+      refundRequestFingerprintRef.current !== requestFingerprint
+    ) {
+      toast.error('A previous Refund request has an uncertain outcome. Restore the original amount and reason, or refresh Refund History and reconcile that request before starting another.');
+      return;
+    }
+
+    if (!idempotencyKey) {
+      if (typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') {
+        toast.error('This browser cannot create a secure Refund request key. Please use an updated browser.');
+        return;
+      }
+
+      idempotencyKey = crypto.randomUUID();
+      refundIdempotencyKeyRef.current = idempotencyKey;
+      refundRequestFingerprintRef.current = requestFingerprint;
+    }
+
+    setBusyAction('refund-initiate');
+
+    try {
+      const refund = await apiRequest<PaymentRefundItem>(
+        `/api/admin/payments/reviews/${encodeURIComponent(attemptId)}/refunds`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            confirmation: true,
+            idempotencyKey,
+            amount: amountCents / 100,
+            reason,
+          }),
+        },
+      );
+
+      // The server has acknowledged this idempotent request. A later, distinct
+      // Refund must receive a fresh key; network failures retain the old key.
+      if (refundIdempotencyKeyRef.current === idempotencyKey) {
+        refundIdempotencyKeyRef.current = null;
+        refundRequestFingerprintRef.current = null;
+      }
+
+      if (selectedAttemptIdRef.current !== attemptId) {
+        return;
+      }
+
+      if (refund.status === 'processing') {
+        toast.info('Refund request was initiated. Check Gateway Status for final confirmation.');
+      } else if (refund.status === 'failed') {
+        toast.error('SSLCOMMERZ rejected the Refund request. Review the returned details.');
+      } else {
+        toast.warning('Refund outcome requires reconciliation. The amount remains counted against the refundable balance.');
+      }
+
+      setRefundAmount('');
+      setRefundReason('');
+      setRefundConfirmed(false);
+
+      await Promise.all([
+        loadRefundHistory(attemptId),
+        loadDetails(attemptId),
+        loadQueue(),
+      ]);
+    } catch (error) {
+      // Keep the same idempotency key after an ambiguous network failure so
+      // retrying cannot accidentally create a second Gateway Refund request.
+      if (selectedAttemptIdRef.current === attemptId) {
+        toast.error(getErrorMessage(error));
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleCheckRefundStatus = async (refund: PaymentRefundItem) => {
+    const attemptId = selectedAttemptId;
+
+    if (!attemptId || !refund.id || !refund.refundReferenceId) {
+      toast.error('A Gateway Refund Reference ID is required for a status query.');
+      return;
+    }
+
+    setBusyAction('refund-status');
+
+    try {
+      const result = await apiRequest<PaymentRefundStatusCheckData>(
+        `/api/admin/payments/reviews/${encodeURIComponent(attemptId)}/refunds/${encodeURIComponent(refund.id)}/status`,
+        { method: 'POST' },
+      );
+
+      if (selectedAttemptIdRef.current !== attemptId) {
+        return;
+      }
+
+      if (result.fullyRefunded) {
+        toast.success('SSLCOMMERZ confirmed the full Refund. The Order is now Refunded.');
+      } else if (result.refund.status === 'refunded') {
+        toast.success('SSLCOMMERZ confirmed this Refund. A remaining balance may still be refundable.');
+      } else if (result.refund.status === 'processing') {
+        toast.info('SSLCOMMERZ still reports the Refund as processing.');
+      } else {
+        toast.warning('The Refund needs further reconciliation. Its amount remains counted against the refundable balance.');
+      }
+
+      await Promise.all([
+        loadRefundHistory(attemptId),
+        loadDetails(attemptId),
+        loadQueue(),
+      ]);
+    } catch (error) {
+      if (selectedAttemptIdRef.current === attemptId) {
+        toast.error(getErrorMessage(error));
+      }
     } finally {
       setBusyAction(null);
     }
@@ -1178,6 +1575,106 @@ export default function AdminPaymentReviews() {
                   </>
                 )}
               </section>
+
+              {(attempt.status === 'pending' || attempt.status === 'expired') &&
+                !attempt.validationId &&
+                order &&
+                ((attempt.status === 'pending' &&
+                  order.orderStatus === 'pending_payment' &&
+                  order.paymentStatus === 'pending') ||
+                  (attempt.status === 'expired' &&
+                    order.orderStatus === 'expired' &&
+                    order.paymentStatus === 'expired')) && (
+                  <section className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
+                    <h3 className="text-lg font-bold text-slate-900">
+                      Recover Missing Gateway Callback
+                    </h3>
+
+                    <p className="mt-2 text-sm leading-6 text-slate-600">
+                      Use the Validation ID from the SSLCOMMERZ Merchant Portal when the
+                      customer completed payment but the browser Callback or IPN did not
+                      reach PixelMart.
+                    </p>
+
+                    <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-6 text-amber-900">
+                      The server will contact SSLCOMMERZ directly and compare the transaction
+                      ID, amount, currency, Order, Attempt, Buyer and risk level. A successful
+                      Recovery moves the Order to Review Required only. It does NOT mark the
+                      Order as paid or grant downloads.
+                    </p>
+
+                    <label className="mt-4 block">
+                      <span className="mb-1.5 block text-sm font-semibold text-slate-700">
+                        SSLCOMMERZ Validation ID
+                      </span>
+
+                      <input
+                        type="text"
+                        value={recoveryValidationId}
+                        onChange={event => setRecoveryValidationId(event.target.value)}
+                        maxLength={200}
+                        autoComplete="off"
+                        spellCheck={false}
+                        disabled={busyAction !== null}
+                        placeholder="Paste the val_id from the Merchant Portal"
+                        className="w-full rounded-xl border border-slate-300 px-3 py-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
+                      />
+                    </label>
+
+                    <label className="mt-4 block">
+                      <span className="mb-1.5 block text-sm font-semibold text-slate-700">
+                        Administrative Recovery Note
+                      </span>
+
+                      <textarea
+                        value={recoveryNote}
+                        onChange={event => setRecoveryNote(event.target.value)}
+                        minLength={20}
+                        maxLength={1000}
+                        rows={4}
+                        disabled={busyAction !== null}
+                        placeholder="Explain that the temporary Cloudflare Callback URL failed and the Merchant Portal shows a successful transaction..."
+                        className="w-full resize-y rounded-xl border border-slate-300 px-3 py-3 text-sm text-slate-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
+                      />
+
+                      <span className="mt-1 block text-right text-xs text-slate-400">
+                        {recoveryNote.length}/1000 characters (minimum 20)
+                      </span>
+                    </label>
+
+                    <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-slate-300 bg-slate-50 p-4">
+                      <input
+                        type="checkbox"
+                        checked={recoveryConfirmed}
+                        onChange={event => setRecoveryConfirmed(event.target.checked)}
+                        disabled={busyAction !== null}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-blue-700"
+                      />
+
+                      <span className="text-sm leading-6 text-slate-700">
+                        I confirm that I checked the SSLCOMMERZ Merchant Portal and authorize
+                        the server to validate this transaction and move it into administrative
+                        review. I understand this action does not mark the Order as paid.
+                      </span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleCallbackRecovery()}
+                      disabled={
+                        busyAction !== null ||
+                        !recoveryConfirmed ||
+                        !recoveryValidationId.trim() ||
+                        recoveryNote.trim().length < 20
+                      }
+                      className="mt-4 w-full rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {busyAction === 'callback-recovery'
+                        ? 'Validating with SSLCOMMERZ...'
+                        : 'Validate & Recover Callback'}
+                    </button>
+                  </section>
+                )}
 
               {attempt.status === 'expired' && (
                 <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1833,6 +2330,259 @@ export default function AdminPaymentReviews() {
                     )}
                   </section>
                 </>
+              )}
+
+              {(attempt.status === 'paid' || attempt.status === 'refunded') && (
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h3 className="text-lg font-bold text-slate-900">Refund Management</h3>
+                      <p className="mt-1 text-sm leading-6 text-slate-500">
+                        Review previous Refunds, inspect the remaining refundable balance and
+                        initiate an explicitly approved Partial or Full Refund.
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => void loadRefundHistory(attempt.id)}
+                      disabled={refundHistoryLoading || busyAction !== null}
+                      className="rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {refundHistoryLoading ? 'Refreshing...' : 'Refresh Refund History'}
+                    </button>
+                  </div>
+
+                  {refundHistoryLoading && !refundHistory && (
+                    <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+                      Loading Refund History...
+                    </p>
+                  )}
+
+                  {refundHistoryError && (
+                    <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4">
+                      <p className="text-sm text-rose-800">{refundHistoryError}</p>
+                      <button
+                        type="button"
+                        onClick={() => void loadRefundHistory(attempt.id)}
+                        className="mt-2 text-sm font-semibold text-rose-800 underline"
+                      >
+                        Try again
+                      </button>
+                    </div>
+                  )}
+
+                  {refundHistory && (
+                    <>
+                      <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                        <div className="rounded-xl bg-slate-50 p-4">
+                          <p className="text-xs text-slate-500">Original Payment</p>
+                          <p className="mt-1 text-lg font-bold tabular-nums text-slate-900">
+                            {formatCurrency(refundHistory.originalAmount, refundHistory.currency)}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-4">
+                          <p className="text-xs text-slate-500">Total Confirmed Refunded</p>
+                          <p className="mt-1 text-lg font-bold tabular-nums text-slate-900">
+                            {formatCurrency(refundHistory.totalRefunded, refundHistory.currency)}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-slate-50 p-4">
+                          <p className="text-xs text-slate-500">Remaining Refundable</p>
+                          <p className="mt-1 text-lg font-bold tabular-nums text-slate-900">
+                            {formatCurrency(refundHistory.remainingRefundable, refundHistory.currency)}
+                          </p>
+                        </div>
+                      </div>
+
+                      <p className="mt-3 text-xs leading-5 text-slate-500">
+                        Amount counted against the Refund limit (completed and in-progress
+                        requests): {formatCurrency(refundHistory.reservedAmount, refundHistory.currency)}.
+                        Amounts in processing or needs-review states remain reserved until reconciled.
+                      </p>
+
+                      {attempt.status === 'paid' && refundHistory.remainingRefundable > 0 && (
+                        <form onSubmit={handleInitiateRefund} className="mt-5 space-y-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                          <div>
+                            <h4 className="font-bold text-amber-950">Initiate a Refund</h4>
+                            <p className="mt-1 text-sm leading-6 text-amber-900">
+                              Refunds can only be initiated for a paid Order with a validated
+                              SSLCOMMERZ transaction and a recorded Bank Transaction ID.
+                            </p>
+                          </div>
+
+                          <label className="block">
+                            <span className="mb-1.5 block text-sm font-semibold text-slate-700">
+                              Refund Amount ({refundHistory.currency})
+                            </span>
+                            <input
+                              type="number"
+                              inputMode="decimal"
+                              min="0.01"
+                              max={refundHistory.remainingRefundable.toFixed(2)}
+                              step="0.01"
+                              value={refundAmount}
+                              onChange={event => {
+                                setRefundAmount(event.target.value);
+                              }}
+                              disabled={busyAction !== null}
+                              required
+                              placeholder={`Up to ${refundHistory.remainingRefundable.toFixed(2)}`}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100 disabled:bg-slate-100"
+                            />
+                          </label>
+
+                          <label className="block">
+                            <span className="mb-1.5 block text-sm font-semibold text-slate-700">
+                              Administrative Refund Reason
+                            </span>
+                            <textarea
+                              value={refundReason}
+                              onChange={event => {
+                                setRefundReason(event.target.value);
+                              }}
+                              minLength={20}
+                              maxLength={255}
+                              rows={3}
+                              required
+                              disabled={busyAction !== null}
+                              placeholder="Explain why this Partial or Full Refund is approved..."
+                              className="w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-3 text-sm text-slate-800 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100 disabled:bg-slate-100"
+                            />
+                            <span className="mt-1 block text-right text-xs text-slate-500">
+                              {refundReason.trim().length}/255 characters (minimum 20)
+                            </span>
+                          </label>
+
+                          <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-white p-4">
+                            <input
+                              type="checkbox"
+                              checked={refundConfirmed}
+                              onChange={event => setRefundConfirmed(event.target.checked)}
+                              disabled={busyAction !== null}
+                              className="mt-0.5 h-4 w-4 shrink-0 accent-amber-700"
+                            />
+                            <span className="text-sm leading-6 text-slate-700">
+                              I have verified this request and authorize sending this Refund to
+                              SSLCOMMERZ. I understand the request may not be reversible.
+                            </span>
+                          </label>
+
+                          <button
+                            type="submit"
+                            disabled={
+                              busyAction !== null ||
+                              !refundConfirmed ||
+                              !attempt.validationId ||
+                              !attempt.bankTransactionId ||
+                              !Number.isFinite(Number(refundAmount)) ||
+                              Number(refundAmount) <= 0 ||
+                              Math.round(Number(refundAmount) * 100) > Math.round(refundHistory.remainingRefundable * 100) ||
+                              refundReason.trim().length < 20 ||
+                              refundReason.trim().length > 255 ||
+                              order?.paymentStatus !== 'paid'
+                            }
+                            className="w-full rounded-xl bg-amber-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-amber-900 disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            {busyAction === 'refund-initiate'
+                              ? 'Submitting Refund Request...'
+                              : 'Confirm & Initiate Refund'}
+                          </button>
+
+                          {(!attempt.validationId || !attempt.bankTransactionId) && (
+                            <p className="text-sm text-rose-700">
+                              Refund initiation is disabled because the required Gateway Validation
+                              ID or Bank Transaction ID is missing.
+                            </p>
+                          )}
+
+                          {order?.paymentStatus !== 'paid' && (
+                            <p className="text-sm text-rose-700">
+                              The Order is not currently marked as paid. Refund initiation is blocked.
+                            </p>
+                          )}
+                        </form>
+                      )}
+
+                      {attempt.status === 'refunded' && (
+                        <p className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-800">
+                          This Payment Attempt is fully refunded. No further Refund can be initiated.
+                        </p>
+                      )}
+
+                      <div className="mt-6">
+                        <div className="flex items-center justify-between gap-3">
+                          <h4 className="font-semibold text-slate-900">Refund History</h4>
+                          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                            {refundHistory.items.length} records
+                          </span>
+                        </div>
+
+                        {!refundHistory.items.length ? (
+                          <p className="mt-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+                            No Refund requests have been recorded for this Payment Attempt.
+                          </p>
+                        ) : (
+                          <div className="mt-3 space-y-3">
+                            {refundHistory.items.map(refund => (
+                              <article key={refund.id} className="rounded-xl border border-slate-200 p-4">
+                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <p className="font-bold tabular-nums text-slate-900">
+                                      {formatCurrency(refund.amount, refund.currency)}
+                                    </p>
+                                    <p className="mt-1 break-all text-xs text-slate-500">
+                                      Refund Transaction: {refund.refundTransactionId}
+                                    </p>
+                                  </div>
+                                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${getStatusClasses(refund.status)}`}>
+                                    {formatLabel(refund.status)}
+                                  </span>
+                                </div>
+
+                                <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
+                                  {refund.reason}
+                                </p>
+
+                                <div className="mt-3 grid gap-2 text-xs text-slate-500 sm:grid-cols-2">
+                                  <p className="break-all">Gateway Refund Reference: {refund.refundReferenceId ?? 'Not available'}</p>
+                                  <p>Gateway Status: {refund.gatewayStatus ?? 'Not available'}</p>
+                                  <p>Created: {formatDate(refund.createdAt)}</p>
+                                  <p>Completed: {formatDate(refund.completedAt)}</p>
+                                </div>
+
+                                {refund.errorReason && (
+                                  <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm leading-6 text-amber-900">
+                                    {refund.errorReason}
+                                  </p>
+                                )}
+
+                                {refund.refundReferenceId &&
+                                  (refund.status === 'processing' || refund.status === 'needs_review') && (
+                                    <button
+                                      type="button"
+                                      onClick={() => void handleCheckRefundStatus(refund)}
+                                      disabled={busyAction !== null}
+                                      className="mt-4 rounded-lg border border-blue-300 px-3 py-2 text-sm font-semibold text-blue-800 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      {busyAction === 'refund-status' ? 'Checking Gateway...' : 'Check Gateway Refund Status'}
+                                    </button>
+                                  )}
+
+                                {refund.status === 'needs_review' && !refund.refundReferenceId && (
+                                  <p className="mt-3 text-sm font-medium text-amber-800">
+                                    No Gateway Refund Reference is available. Do not retry this Refund
+                                    automatically; reconcile it with SSLCOMMERZ before releasing the reserved amount.
+                                  </p>
+                                )}
+                              </article>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </section>
               )}
 
               <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
