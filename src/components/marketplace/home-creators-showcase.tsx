@@ -216,10 +216,10 @@ export default function HomeCreatorsShowcase() {
                   </div>
 
                   <Link
-                    href={`/products?sellerId=${encodeURIComponent(creator.id)}`}
+                    href={`/creators/${encodeURIComponent(creator.id)}`}
                     className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-3 text-xs font-bold text-teal-800 transition group-hover:border-teal-500 group-hover:bg-teal-50"
                   >
-                    Explore Creator Products <span>↗</span>
+                    Visit Creator Store <span>↗</span>
                   </Link>
                 </article>
               ))}
