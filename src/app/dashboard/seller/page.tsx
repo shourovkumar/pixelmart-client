@@ -3,6 +3,7 @@ import DashboardGate from '../../../components/dashboard/dashboard-gate';
 import SellerProductManagement from '../../../components/seller/seller-product-management';
 import SellerProductReviews from '../../../components/seller/seller-product-reviews';
 import SellerSalesDashboard from '../../../components/seller/seller-sales-dashboard';
+import SellerStoreSettings from '../../../components/seller/seller-store-settings';
 
 export default function SellerDashboardPage() {
   return (
@@ -11,6 +12,9 @@ export default function SellerDashboardPage() {
       showBackLink={false}
     >
       <div className="space-y-10">
+        {/* Public Creator Storefront settings */}
+        <SellerStoreSettings />
+
         {/* Seller sales and earnings */}
         <SellerSalesDashboard />
 

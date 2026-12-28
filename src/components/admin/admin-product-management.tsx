@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
+import AdminProductDeleteDialog from './admin-product-delete-dialog';
+
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000'
 ).replace(/\/$/, '');
@@ -201,6 +203,8 @@ export default function AdminProductManagement() {
   const [archiveTarget, setArchiveTarget] =
     useState<ProductActionTarget | null>(null);
   const [archiveSubmitting, setArchiveSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] =
+    useState<ProductActionTarget | null>(null);
 
   // Load products whenever the active filters or page changes.
   useEffect(() => {
@@ -932,6 +936,22 @@ export default function AdminProductManagement() {
                             {actionId === product.id ? '...' : 'Archive'}
                           </button>
                         )}
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteTarget({
+                              id: product.id,
+                              name: product.name,
+                            });
+                            setActionError('');
+                            setNotice('');
+                          }}
+                          disabled={actionId === product.id}
+                          className="rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                        >
+                          Delete
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -1422,6 +1442,19 @@ export default function AdminProductManagement() {
             </div>
           </section>
         </div>
+      )}
+
+      {deleteTarget && (
+        <AdminProductDeleteDialog
+          product={deleteTarget}
+          onClose={() => setDeleteTarget(null)}
+          onFinished={() => {
+            setDeleteTarget(null);
+            setDetailsOpen(false);
+            setSelectedProduct(null);
+            setReloadKey(value => value + 1);
+          }}
+        />
       )}
 
       {/* Reject product modal */}

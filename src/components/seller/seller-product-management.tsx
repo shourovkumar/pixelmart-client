@@ -4,6 +4,9 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
+import SellerProductEditor from './seller-product-editor';
+import SellerProductArchiveDialog from './seller-product-archive-dialog';
+
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000'
 ).replace(/\/$/, '');
@@ -28,7 +31,13 @@ interface SellerProduct {
   name: string;
   category: string;
   shortDescription: string;
+  description: string;
   thumbnailUrl: string;
+  previewImages: string[];
+  tags: string[];
+  totalSales: number;
+  averageRating: number;
+  reviewCount: number;
   file: {
     originalName: string;
     contentType: string;
@@ -149,6 +158,9 @@ export default function SellerProductManagement() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const [editingProduct, setEditingProduct] = useState<SellerProduct | null>(null);
+  const [archivingProduct, setArchivingProduct] = useState<SellerProduct | null>(null);
 
   const refreshRequested = useRef(false);
 
@@ -469,13 +481,16 @@ export default function SellerProductManagement() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] border-collapse text-left">
+            <table className="w-full min-w-[1120px] border-collapse text-left">
               <thead className="bg-slate-50">
                 <tr className="text-xs uppercase tracking-wide text-slate-500">
                   <th className="px-5 py-4 font-semibold">Product</th>
                   <th className="px-5 py-4 font-semibold">Price</th>
+                  <th className="px-5 py-4 font-semibold">Sales</th>
+                  <th className="px-5 py-4 font-semibold">Rating</th>
                   <th className="px-5 py-4 font-semibold">Status</th>
                   <th className="px-5 py-4 font-semibold">Submitted</th>
+                  <th className="px-5 py-4 text-right font-semibold">Actions</th>
                 </tr>
               </thead>
 
@@ -534,12 +549,49 @@ export default function SellerProductManagement() {
                       )}
                     </td>
 
+                    <td className="px-5 py-4 text-sm font-semibold text-slate-800">
+                      {(product.totalSales ?? 0).toLocaleString('en-US')}
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <p className="text-sm font-semibold text-slate-800">
+                        {(product.averageRating ?? 0).toFixed(1)} / 5
+                      </p>
+                      <p className="mt-1 text-xs text-slate-400">
+                        {product.reviewCount ?? 0} reviews
+                      </p>
+                    </td>
+
                     <td className="px-5 py-4">
                       <StatusBadge status={product.status} />
                     </td>
 
                     <td className="px-5 py-4 text-sm text-slate-600">
                       {formatDate(product.createdAt)}
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <div className="flex justify-end gap-2">
+                        {product.status !== 'archived' && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingProduct(product)}
+                            className="rounded-lg border border-teal-200 px-3 py-2 text-xs font-semibold text-teal-800 hover:bg-teal-50"
+                          >
+                            Edit
+                          </button>
+                        )}
+
+                        {product.status !== 'archived' && (
+                          <button
+                            type="button"
+                            onClick={() => setArchivingProduct(product)}
+                            className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                          >
+                            Archive
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -602,6 +654,27 @@ export default function SellerProductManagement() {
           </div>
         </div>
       </div>
+      {editingProduct && (
+        <SellerProductEditor
+          product={editingProduct}
+          onClose={() => setEditingProduct(null)}
+          onSaved={() => {
+            setEditingProduct(null);
+            setReloadKey(value => value + 1);
+          }}
+        />
+      )}
+
+      {archivingProduct && (
+        <SellerProductArchiveDialog
+          product={archivingProduct}
+          onClose={() => setArchivingProduct(null)}
+          onArchived={() => {
+            setArchivingProduct(null);
+            setReloadKey(value => value + 1);
+          }}
+        />
+      )}
     </section>
   );
 }

@@ -23,6 +23,8 @@ interface Pagination {
   hasNextPage: boolean;
 }
 
+type AdminRole = 'buyer' | 'seller' | 'admin';
+
 interface AdminUser {
   id: string;
   name: string;
@@ -31,11 +33,14 @@ interface AdminUser {
   accountStatus: 'active' | 'blocked';
   image: string | null;
   createdAt: string | null;
+  sellerApplicationStatus: string | null;
 }
 
 interface AdminUsersResponse {
   users: AdminUser[];
   pagination: Pagination;
+  currentAdminId: string;
+  activeAdminCount: number;
 }
 
 interface AdminOrderItem {
@@ -239,6 +244,13 @@ function PanelError({
 export default function AdminManagement() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [userPagination, setUserPagination] = useState<Pagination | null>(null);
+  const [currentAdminId, setCurrentAdminId] = useState('');
+  const [activeAdminCount, setActiveAdminCount] = useState(0);
+  const [updatingRoleUserId, setUpdatingRoleUserId] = useState('');
+  const [pendingRoleAction, setPendingRoleAction] = useState<{
+    userId: string;
+    nextRole: AdminRole;
+  } | null>(null);
   const [userPage, setUserPage] = useState(1);
   const [userSearchInput, setUserSearchInput] = useState('');
   const [userSearch, setUserSearch] = useState('');
@@ -292,6 +304,8 @@ export default function AdminManagement() {
 
         setUsers(result.users);
         setUserPagination(result.pagination);
+        setCurrentAdminId(result.currentAdminId);
+        setActiveAdminCount(result.activeAdminCount);
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
 
@@ -400,6 +414,52 @@ export default function AdminManagement() {
       });
     } finally {
       setUpdatingUserId('');
+    }
+  }
+
+  async function updateUserRole(
+    user: AdminUser,
+    nextRole: AdminRole,
+  ) {
+    setPendingRoleAction(null);
+    setPendingUserAction(null);
+    setUpdatingRoleUserId(user.id);
+
+    try {
+      const result = await requestAdminApi<{
+        user: AdminUser;
+        changed: boolean;
+      }>('/api/admin/management/users/' + user.id + '/role', {
+        method: 'PATCH',
+        body: { role: nextRole },
+      });
+
+      setUsers(current =>
+        current.map(item =>
+          item.id === user.id ? result.user : item,
+        ),
+      );
+
+      if (result.changed && user.accountStatus === 'active') {
+        if (user.role !== 'admin' && nextRole === 'admin') {
+          setActiveAdminCount(value => value + 1);
+        } else if (user.role === 'admin' && nextRole !== 'admin') {
+          setActiveAdminCount(value => Math.max(0, value - 1));
+        }
+      }
+
+      toast.success(
+        result.changed
+          ? 'User role changed to ' + nextRole + '.'
+          : 'User already has this role.',
+      );
+    } catch (error) {
+      toast.error('Could not update user role', {
+        description:
+          error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setUpdatingRoleUserId('');
     }
   }
 
@@ -535,7 +595,103 @@ export default function AdminManagement() {
                         </p>
                       </td>
                       <td className="px-4 py-4">
-                        <StatusBadge value={user.role} />
+                        <div className="flex min-w-[150px] flex-col items-start gap-2">
+                          <select
+                            aria-label={'Change role for ' + user.name}
+                            value={
+                              pendingRoleAction?.userId === user.id
+                                ? pendingRoleAction.nextRole
+                                : user.role
+                            }
+                            onChange={event => {
+                              const nextRole = event.target.value as AdminRole;
+
+                              if (nextRole === user.role) {
+                                setPendingRoleAction(null);
+                                return;
+                              }
+
+                              setPendingUserAction(null);
+                              setPendingRoleAction({
+                                userId: user.id,
+                                nextRole,
+                              });
+                            }}
+                            disabled={
+                              updatingRoleUserId === user.id ||
+                              user.id === currentAdminId ||
+                              (
+                                user.role === 'admin' &&
+                                user.accountStatus === 'active' &&
+                                activeAdminCount <= 1
+                              )
+                            }
+                            className="min-h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-violet-500 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:opacity-60"
+                          >
+                            <option value="buyer">Buyer</option>
+                            <option
+                              value="seller"
+                              disabled={
+                                user.sellerApplicationStatus !== 'approved' &&
+                                user.role !== 'seller'
+                              }
+                            >
+                              Seller
+                            </option>
+                            <option
+                              value="admin"
+                              disabled={
+                                user.accountStatus === 'blocked' &&
+                                user.role !== 'admin'
+                              }
+                            >
+                              Admin
+                            </option>
+                          </select>
+
+                          {pendingRoleAction?.userId === user.id && (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void updateUserRole(
+                                    user,
+                                    pendingRoleAction.nextRole,
+                                  );
+                                }}
+                                disabled={updatingRoleUserId === user.id}
+                                className="rounded-md bg-violet-700 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-violet-800 disabled:opacity-50"
+                              >
+                                {updatingRoleUserId === user.id
+                                  ? 'Saving...'
+                                  : 'Confirm'}
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setPendingRoleAction(null)}
+                                disabled={updatingRoleUserId === user.id}
+                                className="rounded-md border border-slate-300 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 hover:bg-slate-50"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          )}
+
+                          {user.id === currentAdminId && (
+                            <span className="text-[10px] text-slate-400">
+                              Your account
+                            </span>
+                          )}
+
+                          {user.role === 'admin' &&
+                            user.accountStatus === 'active' &&
+                            activeAdminCount <= 1 && (
+                              <span className="text-[10px] text-amber-700">
+                                Last active Admin protected
+                              </span>
+                            )}
+                        </div>
                       </td>
                       <td className="px-4 py-4">
                         <StatusBadge value={user.accountStatus} />
