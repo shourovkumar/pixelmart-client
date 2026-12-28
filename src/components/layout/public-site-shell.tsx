@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { CartProvider } from '../cart/cart-provider';
 
+import PromotionPopup from './promotion-popup';
 import SiteFooter from './site-footer';
 import SiteHeader from './site-header';
 
@@ -22,6 +23,8 @@ export default function PublicSiteShell({
         </main>
 
         <SiteFooter />
+
+        <PromotionPopup />
       </div>
     </CartProvider>
   );
