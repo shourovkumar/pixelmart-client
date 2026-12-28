@@ -2,14 +2,16 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 
 import { useCart } from '../cart/cart-provider';
+import ProductReviewsSection from './product-reviews-section';
 
-const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000'
-).replace(/\/$/, '');
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:5000').replace(
+  /\/$/,
+  '',
+);
 
 interface PublicProduct {
   id: string;
@@ -43,6 +45,11 @@ interface ProductDetailsResponse {
 }
 
 type PageStatus = 'loading' | 'success' | 'not-found' | 'error';
+
+interface ReviewSummary {
+  averageRating: number;
+  reviewCount: number;
+}
 
 function formatCurrency(value: number): string {
   return new Intl.NumberFormat('en-US', {
@@ -114,13 +121,11 @@ function NotFoundState() {
           ?
         </div>
 
-        <h1 className="mt-6 text-2xl font-bold text-[#101b32]">
-          Product Not Found
-        </h1>
+        <h1 className="mt-6 text-2xl font-bold text-[#101b32]">Product Not Found</h1>
 
         <p className="mt-3 text-sm leading-7 text-slate-500">
-          This product is unavailable, may have been archived, or does not
-          exist in the public marketplace.
+          This product is unavailable, may have been archived, or does not exist in the public
+          marketplace.
         </p>
 
         <Link
@@ -134,13 +139,7 @@ function NotFoundState() {
   );
 }
 
-function ErrorState({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry: () => void;
-}) {
+function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
     <main className="flex min-h-[65vh] items-center justify-center bg-[#f8fafc] px-4 py-16">
       <div
@@ -151,13 +150,9 @@ function ErrorState({
           !
         </div>
 
-        <h1 className="mt-6 text-2xl font-bold text-[#101b32]">
-          Unable to Load Product
-        </h1>
+        <h1 className="mt-6 text-2xl font-bold text-[#101b32]">Unable to Load Product</h1>
 
-        <p className="mt-3 text-sm leading-7 text-slate-500">
-          {message}
-        </p>
+        <p className="mt-3 text-sm leading-7 text-slate-500">{message}</p>
 
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <button
@@ -180,19 +175,10 @@ function ErrorState({
   );
 }
 
-export default function PublicProductDetails({
-  productId,
-}: {
-  productId: string;
-}) {
+export default function PublicProductDetails({ productId }: { productId: string }) {
   const router = useRouter();
 
-  const {
-    accountRole,
-    accountChecked,
-    cart,
-    addItem,
-  } = useCart();
+  const { accountRole, accountChecked, cart, addItem } = useCart();
 
   const [product, setProduct] = useState<PublicProduct | null>(null);
 
@@ -205,6 +191,19 @@ export default function PublicProductDetails({
   const [reloadKey, setReloadKey] = useState(0);
 
   const [addingToCart, setAddingToCart] = useState(false);
+
+  // Keep Product Details rating synchronized with Review API.
+  const handleReviewSummaryChange = useCallback((summary: ReviewSummary) => {
+    setProduct(current =>
+      current
+        ? {
+            ...current,
+            averageRating: summary.averageRating,
+            reviewCount: summary.reviewCount,
+          }
+        : current,
+    );
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -227,8 +226,7 @@ export default function PublicProductDetails({
           },
         );
 
-        const result =
-          (await response.json()) as ProductDetailsResponse;
+        const result = (await response.json()) as ProductDetailsResponse;
 
         if (response.status === 404) {
           setProduct(null);
@@ -236,14 +234,8 @@ export default function PublicProductDetails({
           return;
         }
 
-        if (
-          !response.ok ||
-          !result.success ||
-          !result.data?.product
-        ) {
-          throw new Error(
-            result.message || 'Unable to retrieve product details.',
-          );
+        if (!response.ok || !result.success || !result.data?.product) {
+          throw new Error(result.message || 'Unable to retrieve product details.');
         }
 
         const item = result.data.product;
@@ -252,10 +244,7 @@ export default function PublicProductDetails({
         setSelectedImage(item.thumbnailUrl || '');
         setStatus('success');
       } catch (caughtError) {
-        if (
-          caughtError instanceof Error &&
-          caughtError.name === 'AbortError'
-        ) {
+        if (caughtError instanceof Error && caughtError.name === 'AbortError') {
           return;
         }
 
@@ -287,7 +276,7 @@ export default function PublicProductDetails({
     return (
       <ErrorState
         message={error || 'Product information is unavailable.'}
-        onRetry={() => setReloadKey((current) => current + 1)}
+        onRetry={() => setReloadKey(current => current + 1)}
       />
     );
   }
@@ -298,39 +287,28 @@ export default function PublicProductDetails({
   // Keep the button synchronized with the shared Buyer Cart.
   const isInCart =
     accountRole === 'buyer' &&
-    Boolean(
-      cart?.items.some(
-        item => item.productId === currentProduct.id,
-      ),
-    );
+    Boolean(cart?.items.some(item => item.productId === currentProduct.id));
 
   // Add the current Product to the authenticated Buyer's Cart.
   async function handleAddToCart() {
-    // Avoid sending a request before account verification finishes.
     if (!accountChecked) {
       toast.info('Checking your account. Please try again in a moment.');
       return;
     }
 
-    // Guests must sign in before adding a Product.
-    // The Login page will return them to this Product Details page.
     if (!accountRole) {
       const callbackURL = `/products/${encodeURIComponent(productId)}`;
 
-      router.push(
-        `/login?callbackURL=${encodeURIComponent(callbackURL)}`,
-      );
+      router.push(`/login?callbackURL=${encodeURIComponent(callbackURL)}`);
 
       return;
     }
 
-    // Only Buyers can use the Shopping Cart.
     if (accountRole !== 'buyer') {
       toast.error('Only Buyer accounts can add products to the cart.');
       return;
     }
 
-    // Prevent duplicate additions.
     if (isInCart) {
       toast.info('This product is already in your cart.');
       return;
@@ -357,25 +335,17 @@ export default function PublicProductDetails({
     }
   }
 
-  const currentPrice =
-    product.discountPrice ?? product.regularPrice;
+  const currentPrice = product.discountPrice ?? product.regularPrice;
 
   const hasDiscount =
-    product.discountPrice !== null &&
-    product.discountPrice < product.regularPrice;
+    product.discountPrice !== null && product.discountPrice < product.regularPrice;
 
   const savingsPercentage = hasDiscount
-    ? Math.round(
-        ((product.regularPrice - product.discountPrice!) /
-          product.regularPrice) *
-          100,
-      )
+    ? Math.round(((product.regularPrice - product.discountPrice!) / product.regularPrice) * 100)
     : 0;
 
   const images = Array.from(
-    new Set(
-      [product.thumbnailUrl, ...product.previewImages].filter(Boolean),
-    ),
+    new Set([product.thumbnailUrl, ...product.previewImages].filter(Boolean)),
   );
 
   return (
@@ -384,27 +354,19 @@ export default function PublicProductDetails({
       <section className="border-b border-slate-200 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-400">
-            <Link
-              href="/"
-              className="transition hover:text-teal-700"
-            >
+            <Link href="/" className="transition hover:text-teal-700">
               Home
             </Link>
 
             <span>/</span>
 
-            <Link
-              href="/products"
-              className="transition hover:text-teal-700"
-            >
+            <Link href="/products" className="transition hover:text-teal-700">
               Marketplace
             </Link>
 
             <span>/</span>
 
-            <span className="text-slate-700">
-              {product.category}
-            </span>
+            <span className="text-slate-700">{product.category}</span>
           </div>
         </div>
       </section>
@@ -475,9 +437,7 @@ export default function PublicProductDetails({
                 About this product
               </p>
 
-              <h2 className="mt-3 text-2xl font-bold text-[#101b32]">
-                Product Description
-              </h2>
+              <h2 className="mt-3 text-2xl font-bold text-[#101b32]">Product Description</h2>
 
               <p className="mt-5 whitespace-pre-line text-sm leading-8 text-slate-600">
                 {product.description}
@@ -487,12 +447,10 @@ export default function PublicProductDetails({
             {/* Tags */}
             {product.tags.length > 0 && (
               <div className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                <h2 className="text-lg font-bold text-[#101b32]">
-                  Product Tags
-                </h2>
+                <h2 className="text-lg font-bold text-[#101b32]">Product Tags</h2>
 
                 <div className="mt-4 flex flex-wrap gap-2">
-                  {product.tags.map((tag) => (
+                  {product.tags.map(tag => (
                     <span
                       key={tag}
                       className="rounded-full bg-teal-50 px-3 py-2 text-xs font-semibold text-teal-800"
@@ -524,11 +482,9 @@ export default function PublicProductDetails({
                 {product.name}
               </h1>
 
-              <p className="mt-5 text-sm leading-7 text-slate-500">
-                {product.shortDescription}
-              </p>
+              <p className="mt-5 text-sm leading-7 text-slate-500">{product.shortDescription}</p>
 
-              {/* Rating */}
+              {/* Dynamic Product Rating */}
               <div className="mt-6 flex flex-wrap items-center gap-4 border-b border-slate-100 pb-6">
                 {product.reviewCount > 0 ? (
                   <div className="flex items-center gap-2">
@@ -536,9 +492,7 @@ export default function PublicProductDetails({
                       ★ {product.averageRating.toFixed(1)}
                     </span>
 
-                    <span className="text-xs text-slate-400">
-                      ({product.reviewCount} reviews)
-                    </span>
+                    <span className="text-xs text-slate-400">({product.reviewCount} reviews)</span>
                   </div>
                 ) : (
                   <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-500">
@@ -546,9 +500,7 @@ export default function PublicProductDetails({
                   </span>
                 )}
 
-                <span className="text-xs text-slate-400">
-                  {product.totalSales} sales
-                </span>
+                <span className="text-xs text-slate-400">{product.totalSales} sales</span>
               </div>
 
               {/* Price */}
@@ -571,11 +523,8 @@ export default function PublicProductDetails({
 
                 {hasDiscount && (
                   <p className="mt-2 text-xs font-semibold text-emerald-700">
-                    You save{' '}
-                    {formatCurrency(
-                      product.regularPrice - product.discountPrice!,
-                    )}{' '}
-                    on this product.
+                    You save {formatCurrency(product.regularPrice - product.discountPrice!)} on this
+                    product.
                   </p>
                 )}
               </div>
@@ -605,8 +554,8 @@ export default function PublicProductDetails({
                 </button>
 
                 <p className="text-center text-xs leading-6 text-slate-400">
-                  Add this product to your cart. Review your items and continue
-                  to checkout from your shopping cart.
+                  Add this product to your cart. Review your items and continue to checkout from
+                  your shopping cart.
                 </p>
               </div>
             </div>
@@ -619,9 +568,7 @@ export default function PublicProductDetails({
 
               <div className="mt-4 flex items-center gap-4">
                 <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-xl font-bold text-teal-800">
-                  {(product.seller.name || 'P')
-                    .charAt(0)
-                    .toUpperCase()}
+                  {(product.seller.name || 'P').charAt(0).toUpperCase()}
                 </div>
 
                 <div>
@@ -629,24 +576,18 @@ export default function PublicProductDetails({
                     {product.seller.name || 'PixelMart Creator'}
                   </h2>
 
-                  <p className="mt-1 text-xs text-slate-500">
-                    Independent Digital Creator
-                  </p>
+                  <p className="mt-1 text-xs text-slate-500">Independent Digital Creator</p>
                 </div>
               </div>
             </div>
 
             {/* File Information */}
             <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="font-bold text-[#101b32]">
-                Product Information
-              </h2>
+              <h2 className="font-bold text-[#101b32]">Product Information</h2>
 
               <div className="mt-5 divide-y divide-slate-100">
                 <div className="flex items-center justify-between gap-4 py-3">
-                  <span className="text-xs text-slate-500">
-                    File Format
-                  </span>
+                  <span className="text-xs text-slate-500">File Format</span>
 
                   <span className="text-sm font-semibold uppercase text-slate-800">
                     {product.fileType || 'Unavailable'}
@@ -654,9 +595,7 @@ export default function PublicProductDetails({
                 </div>
 
                 <div className="flex items-center justify-between gap-4 py-3">
-                  <span className="text-xs text-slate-500">
-                    File Size
-                  </span>
+                  <span className="text-xs text-slate-500">File Size</span>
 
                   <span className="text-sm font-semibold text-slate-800">
                     {formatFileSize(product.fileSize)}
@@ -664,9 +603,7 @@ export default function PublicProductDetails({
                 </div>
 
                 <div className="flex items-center justify-between gap-4 py-3">
-                  <span className="text-xs text-slate-500">
-                    Listed On
-                  </span>
+                  <span className="text-xs text-slate-500">Listed On</span>
 
                   <span className="text-sm font-semibold text-slate-800">
                     {formatDate(product.createdAt)}
@@ -674,9 +611,7 @@ export default function PublicProductDetails({
                 </div>
 
                 <div className="flex items-center justify-between gap-4 py-3">
-                  <span className="text-xs text-slate-500">
-                    Last Updated
-                  </span>
+                  <span className="text-xs text-slate-500">Last Updated</span>
 
                   <span className="text-sm font-semibold text-slate-800">
                     {formatDate(product.updatedAt)}
@@ -688,13 +623,17 @@ export default function PublicProductDetails({
         </div>
       </section>
 
+      {/* Product Reviews */}
+      <ProductReviewsSection
+        productId={currentProduct.id}
+        onSummaryChange={handleReviewSummaryChange}
+      />
+
       {/* Marketplace CTA */}
       <section className="border-t border-slate-200 bg-white px-4 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
           <div>
-            <h2 className="text-xl font-bold text-[#101b32]">
-              Discover more digital resources.
-            </h2>
+            <h2 className="text-xl font-bold text-[#101b32]">Discover more digital resources.</h2>
 
             <p className="mt-2 text-sm text-slate-500">
               Explore other products and creative collections on PixelMart.
