@@ -1,154 +1,164 @@
+
 # PixelMart — Client
 
-PixelMart is a digital product marketplace where buyers can discover and purchase digital resources, creators can sell their products, and administrators can manage marketplace operations.
+<p align="center">
+  <strong>A Digital Products Marketplace</strong><br />
+  Discover, purchase, and manage digital products through a modern marketplace experience.
+</p>
 
-This repository contains the Next.js frontend.
+<p align="center">
+  <a href="https://pixelmart-client-coral.vercel.app/">Live Website</a> ·
+  <a href="https://github.com/shourovkumar/pixelmart-client">Client Repository</a> ·
+  <a href="https://github.com/shourovkumar/pixelmart-server">Server Repository</a>
+</p>
 
-## Features
+---
+
+## Overview
+
+PixelMart is the frontend application for a full-stack digital products marketplace. It provides a responsive shopping experience for buyers, product and sales tools for sellers, and administrative workspaces for platform management.
+
+The client is built with Next.js and React, communicates with the PixelMart REST API, and uses role-aware interfaces to expose the appropriate features to buyers, sellers, and administrators.
+
+**Live application:** https://pixelmart-client-coral.vercel.app/
+
+## Key Features
 
 ### Marketplace
-- Browse approved digital products and view product details.
-- Search products by keyword and filter by category.
-- Filter by minimum and maximum price, file type, and minimum rating.
-- Sort products by newest, popularity, and price.
-- Paginated product listings.
-- AI-assisted product recommendations.
+- Browse published digital products and view detailed product information.
+- Search, filter, and sort product listings.
+- View product ratings, review counts, and verified-purchase reviews.
+- Explore AI-powered product recommendations.
 
-### Buyer
+### Buyer Experience
 - Register and sign in securely.
-- Manage a shopping cart.
-- Create orders and proceed to SSLCommerz checkout.
-- View order history and order details.
-- Download purchased digital products when eligible.
-- Manage account profile information.
+- Add products to the shopping cart and proceed to checkout.
+- View order history and individual order details.
+- Access eligible digital product downloads.
+- Submit reviews for products purchased through completed, paid orders.
+- Edit or delete personal reviews and track their publication status.
 
-### Seller
-- Apply for seller access.
+### Seller Workspace
+- Apply to become a seller and view application status.
 - Submit digital products for review.
-- Track product approval status.
-- View sales, earnings, and sales history.
+- Manage submitted products and see their moderation status.
+- Review product feedback and monitor sales information.
 
-### Admin
-- View marketplace analytics.
-- Review and manage products and seller applications.
-- Manage eligible buyer and seller accounts.
-- View orders and payment review information.
+### Administration
+- Access role-protected administrative tools.
+- Review seller applications and manage product moderation.
+- Review, publish, or hide customer reviews.
+- Access payment-review workflows and platform management tools.
 
 ## Technology Stack
 
-- Next.js 16
-- React 19
-- TypeScript
-- Tailwind CSS 4
-- Better Auth client
-- Supabase JavaScript client
-- Sonner toast notifications
+| Area | Technology |
+| --- | --- |
+| Framework | Next.js 16 |
+| UI Library | React 19 |
+| Language | TypeScript |
+| Styling | Tailwind CSS 4 |
+| Authentication | Better Auth |
+| File Storage | Supabase Storage |
+| Notifications | Sonner |
+| API Communication | PixelMart REST API |
+| Deployment | Vercel |
 
-## Architecture
+## Application Architecture
 
-The client communicates with the PixelMart Express API.
+The client is the presentation layer of the PixelMart platform. It communicates with the backend API for authentication-related application data, marketplace listings, cart and order operations, seller tools, reviews, and administrative workflows.
 
-The backend is responsible for authentication, authorization, product data, order creation, pricing, payment verification, and protected downloads.
+```text
+Browser
+   |
+   v
+PixelMart Client (Next.js / React)
+   |
+   | REST API requests
+   v
+PixelMart Server (Express / TypeScript)
+   |
+   +---- MongoDB
+   +---- Supabase Storage
+   +---- SSLCommerz payment integration
+   +---- OpenRouter-powered recommendations
+```
 
-External services:
-- MongoDB for application data and Better Auth storage.
-- Supabase Storage for protected digital product files.
-- SSLCommerz for payment processing.
-- OpenRouter for optional AI-powered recommendations.
+## Getting Started
 
-See the backend repository:
-https://github.com/shourovkumar/pixelmart-server
+### Prerequisites
 
-## Requirements
+- Node.js and npm
+- The PixelMart server running locally or a reachable API deployment
+- Required authentication and Supabase project configuration
 
-- Node.js 20.9 or newer.
-- npm.
-- A running PixelMart backend.
-- Supabase project credentials for seller product uploads.
+### 1. Clone the Repository
 
-## Local Development
-
-### 1. Clone the repository
-
-~~~bash
+```bash
 git clone https://github.com/shourovkumar/pixelmart-client.git
 cd pixelmart-client
-~~~
+```
 
-### 2. Install dependencies
+### 2. Install Dependencies
 
-~~~bash
+```bash
 npm install
-~~~
+```
 
-### 3. Configure environment variables
+### 3. Configure Environment Variables
 
-~~~bash
-cp .env.example .env.local
-~~~
+Create a `.env.local` file in the project root. Configure the API URL and the authentication and Supabase values required by the application.
 
-Open .env.local and configure the values:
+For local API development, the API base URL is typically:
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| NEXT_PUBLIC_API_URL | Yes | Browser API origin. Locally use http://localhost:5000. On Vercel use the exact frontend production origin. |
-| PIXELMART_BACKEND_URL | Yes for deployment | Server-side rewrite destination. Use the Render API URL. Never prefix it with NEXT_PUBLIC_. |
-| NEXT_PUBLIC_SUPABASE_URL | Yes for uploads | Supabase project URL. |
-| NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY | Yes for uploads | Supabase publishable key. Never put a Supabase secret key here. |
-| NEXT_PUBLIC_SUPPORT_EMAIL | Optional | Support email displayed by the contact experience. |
+```env
+NEXT_PUBLIC_API_URL=http://localhost:5000
+```
 
-The Supabase URL and publishable key must belong to the same project as the backend.
+Use the credentials and variable names configured by your local PixelMart environment. Do not commit secrets or private keys to version control.
 
-### 4. Start the development server
+### 4. Start the Development Server
 
-~~~bash
+```bash
 npm run dev
-~~~
+```
 
-Open http://localhost:3000.
+Open http://localhost:3000 in your browser.
 
-Make sure the backend is running at the URL configured in NEXT_PUBLIC_API_URL.
+### 5. Create a Production Build
 
-## Available Scripts
+```bash
+npm run build
+```
 
-| Command | Description |
-| --- | --- |
-| npm run dev | Start the Next.js development server. |
-| npm run build | Create a production build. |
-| npm run start | Start the production server. |
-| npm run lint | Run ESLint. |
+## Related Repository
 
-## Production Deployment — Vercel
+The backend API is maintained separately:
 
-The frontend can be deployed as a Next.js project on Vercel.
+- **Server:** https://github.com/shourovkumar/pixelmart-server
 
-1. Import the pixelmart-client GitHub repository into Vercel.
-2. Keep the project root at the repository root.
-3. Use the default Next.js framework configuration.
-4. Add the frontend environment variables from the table above.
-5. Set PIXELMART_BACKEND_URL to the public HTTPS URL of the Render backend:
-   https://pixelmart-server-mnyp.onrender.com
-6. Set NEXT_PUBLIC_API_URL to the exact production URL assigned to this Vercel frontend, for example https://your-project.vercel.app. Do not set it to the Render URL.
-7. Deploy the project.
+## Deployment
 
-The Next.js rewrite forwards browser requests from /api/* to PIXELMART_BACKEND_URL. This keeps API and Better Auth requests on the frontend origin, while the backend remains on Render.
+The client is deployed on Vercel:
 
-The backend must also be configured for the deployed frontend origin. Set CLIENT_URL in the Render environment to the exact Vercel production URL, and keep BETTER_AUTH_URL set to the Render backend URL.
+- **Production URL:** https://pixelmart-client-coral.vercel.app/
 
-NEXT_PUBLIC_ variables are included in the browser bundle. Never store private credentials, database connection strings, payment passwords, or Supabase secret keys in frontend environment variables.
+Configure the production API URL and all required authentication and storage environment variables in the Vercel project settings before deploying.
 
-Redeploy the frontend after changing NEXT_PUBLIC_ environment variables.
+## Security Notes
 
-For backend deployment instructions, read the README in the pixelmart-server repository.
+- Keep environment files and secrets out of Git commits.
+- Treat the backend as the authority for permissions, order state, payment state, and product access.
+- Do not expose private service-role keys or payment gateway credentials in browser-side code.
 
-## Important Notes
+## Developer
 
-- The frontend is not a replacement for backend authorization. Protected operations are validated by the API.
-- Product prices and payment status must be verified by the backend.
-- Seller product files are stored in Supabase Storage; do not expose private storage credentials.
-- Use HTTPS for production frontend and backend URLs.
-- Keep .env.local out of Git.
+**Shourov Kumar**
 
-## License
+GitHub: https://github.com/shourovkumar
 
-This project is developed as a digital product marketplace assignment and portfolio project.
+Portfolio: https://shourovkumar.com
+
+---
+
+<p align="center">Built as a full-stack digital marketplace project.</p>
