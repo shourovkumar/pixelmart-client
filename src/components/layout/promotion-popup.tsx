@@ -618,110 +618,276 @@ export default function PromotionPopup() {
           }
         }
 
+        /* Mobile: landscape / horizontal popup */
         @media (max-width: 700px) {
+          .pm-promo-overlay {
+            padding: 12px;
+          }
+
           .pm-promo-dialog {
-            grid-template-columns: 1fr;
-            width: min(490px, 100%);
-            max-height: calc(100vh - 28px);
-            overflow-y: auto;
-            border-radius: 22px;
+            display: grid;
+            grid-template-columns: minmax(82px, 0.72fr) minmax(0, 1.8fr);
+            grid-template-rows: minmax(0, 1fr);
+            width: min(520px, calc(100vw - 24px));
+            height: min(290px, 70svh);
+            min-height: 250px;
+            max-height: calc(100svh - 24px);
+            overflow: hidden;
+            border-radius: 19px;
           }
 
           .pm-promo-visual {
-            min-height: 205px;
-            padding: 20px 23px;
+            min-height: 0;
+            padding: 13px 10px;
+          }
+
+          .pm-visual-brand {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 6px;
+          }
+
+          .pm-brand-mark {
+            width: 30px;
+            height: 30px;
+            border-radius: 9px;
+            font-size: 17px;
+          }
+
+          .pm-brand-name {
+            font-size: 11px;
+            letter-spacing: -0.3px;
           }
 
           .pm-visual-stage {
             position: absolute;
-            right: 18px;
-            bottom: 6px;
-            width: 200px;
-            min-height: 155px;
-            transform: scale(0.72);
-            transform-origin: bottom right;
+            top: 53%;
+            left: 50%;
+            right: auto;
+            bottom: auto;
+            width: 205px;
+            min-height: 145px;
+            transform: translate(-50%, -50%) scale(0.39);
+            transform-origin: center;
+            pointer-events: none;
           }
 
           .pm-orbit {
-            width: 175px;
-            height: 175px;
+            width: 180px;
+            height: 180px;
           }
 
           .pm-orbit-two {
-            width: 138px;
-            height: 138px;
+            width: 145px;
+            height: 145px;
           }
 
           .pm-product-window {
-            width: 190px;
+            width: 205px;
+            padding: 11px;
           }
 
-          .pm-floating-card-one {
-            top: 0;
-            right: 0;
-          }
-
-          .pm-floating-card-two {
-            bottom: 0;
-            left: -12px;
+          .pm-floating-card {
+            display: none;
           }
 
           .pm-visual-bottom {
-            max-width: 160px;
-            margin-top: auto;
-            font-size: 10px;
+            display: none;
           }
 
           .pm-promo-content {
-            overflow: visible;
-            padding: 28px 25px 25px;
+            min-width: 0;
+            min-height: 0;
+            overflow-x: hidden;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            padding: 17px 17px 13px;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+          }
+
+          .pm-promo-close {
+            top: 8px;
+            right: 8px;
+            width: 28px;
+            height: 28px;
+          }
+
+          .pm-promo-eyebrow {
+            max-width: calc(100% - 32px);
+            gap: 5px;
+            padding: 5px 7px;
+            font-size: 8px;
+            letter-spacing: 0.5px;
+          }
+
+          .pm-eyebrow-dot {
+            width: 6px;
+            height: 6px;
+            flex-shrink: 0;
           }
 
           .pm-promo-heading {
-            max-width: 390px;
-            margin-top: 18px;
-            font-size: clamp(30px, 8vw, 39px);
+            margin-top: 10px;
+            font-size: clamp(20px, 5.5vw, 27px);
+            line-height: 1.12;
+            letter-spacing: -0.9px;
           }
 
           .pm-promo-description {
-            margin-top: 12px;
-            font-size: 12px;
+            margin-top: 7px;
+            font-size: 10px;
+            line-height: 1.5;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 3;
+            overflow: hidden;
           }
 
           .pm-category-list {
-            margin-top: 17px;
-          }
-
-          .pm-promo-actions {
-            margin-top: 20px;
-          }
-        }
-
-        @media (max-width: 390px) {
-          .pm-promo-overlay {
-            padding: 10px;
-          }
-
-          .pm-promo-dialog {
-            max-height: calc(100vh - 20px);
-          }
-
-          .pm-promo-visual {
-            min-height: 175px;
-            padding: 17px;
-          }
-
-          .pm-visual-stage {
-            right: 5px;
-            transform: scale(0.58);
-          }
-
-          .pm-promo-content {
-            padding: 23px 19px;
+            grid-template-columns: 1fr 1fr;
+            gap: 5px;
+            margin-top: 9px;
           }
 
           .pm-category-item {
+            min-width: 0;
+            min-height: 28px;
+            gap: 5px;
+            padding: 5px 6px;
+            border-radius: 7px;
+            font-size: 8px;
+            line-height: 1.2;
+          }
+
+          .pm-category-check {
+            font-size: 10px;
+            flex-shrink: 0;
+          }
+
+          .pm-promo-actions {
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            margin-top: 12px;
+          }
+
+          .pm-promo-primary {
+            flex: 1;
+            min-width: 0;
+            min-height: 36px;
+            gap: 5px;
+            border-radius: 9px;
+            font-size: 10px;
+            white-space: nowrap;
+          }
+
+          .pm-promo-secondary {
+            align-self: auto;
+            flex-shrink: 0;
+            padding: 7px 6px;
             font-size: 9px;
+            white-space: nowrap;
+          }
+
+          .pm-promo-note {
+            display: none;
+          }
+        }
+
+        /* Narrow phones */
+        @media (max-width: 390px) {
+          .pm-promo-overlay {
+            padding: 9px;
+          }
+
+          .pm-promo-dialog {
+            grid-template-columns: minmax(74px, 0.68fr) minmax(0, 1.85fr);
+            width: calc(100vw - 18px);
+            height: min(270px, 68svh);
+            min-height: 240px;
+            border-radius: 17px;
+          }
+
+          .pm-promo-visual {
+            padding: 11px 8px;
+          }
+
+          .pm-visual-stage {
+            transform: translate(-50%, -50%) scale(0.34);
+          }
+
+          .pm-promo-content {
+            padding: 14px 12px 10px;
+          }
+
+          .pm-promo-heading {
+            margin-top: 9px;
+            font-size: clamp(19px, 6vw, 23px);
+            letter-spacing: -0.7px;
+          }
+
+          .pm-promo-description {
+            font-size: 9px;
+            line-height: 1.45;
+            -webkit-line-clamp: 3;
+          }
+
+          .pm-category-list {
+            gap: 4px;
+            margin-top: 8px;
+          }
+
+          .pm-category-item {
+            min-height: 26px;
+            gap: 4px;
+            padding: 4px 5px;
+            font-size: 7.5px;
+          }
+
+          .pm-promo-actions {
+            gap: 4px;
+            margin-top: 10px;
+          }
+
+          .pm-promo-primary {
+            min-height: 34px;
+            font-size: 9px;
+          }
+
+          .pm-promo-secondary {
+            padding: 6px 4px;
+            font-size: 8px;
+          }
+        }
+
+        /* Landscape phones and short mobile screens */
+        @media (max-width: 700px) and (max-height: 560px) {
+          .pm-promo-dialog {
+            height: min(270px, calc(100svh - 24px));
+            min-height: 210px;
+          }
+
+          .pm-promo-content {
+            padding-top: 11px;
+            padding-bottom: 9px;
+          }
+
+          .pm-promo-heading {
+            margin-top: 7px;
+          }
+
+          .pm-promo-description {
+            margin-top: 5px;
+            -webkit-line-clamp: 2;
+          }
+
+          .pm-category-list {
+            margin-top: 6px;
+          }
+
+          .pm-promo-actions {
+            margin-top: 8px;
           }
         }
 
