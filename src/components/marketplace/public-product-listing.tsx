@@ -72,6 +72,7 @@ interface ProductListData {
 interface PublicProductListingProps {
   initialSearch: string;
   initialCategory: string;
+  initialSellerId: string;
 }
 
 const EMPTY_PAGINATION: Pagination = {
@@ -234,6 +235,7 @@ function ProductCard({
 export default function PublicProductListing({
   initialSearch,
   initialCategory,
+  initialSellerId,
 }: PublicProductListingProps) {
   const [products, setProducts] = useState<MarketplaceProduct[]>([]);
 
@@ -283,6 +285,10 @@ export default function PublicProductListing({
 
         if (appliedSearch) {
           query.set('search', appliedSearch);
+        }
+
+        if (initialSellerId) {
+          query.set('sellerId', initialSellerId);
         }
 
         if (category) {
@@ -369,6 +375,7 @@ export default function PublicProductListing({
     return () => controller.abort();
   }, [
     appliedSearch,
+    initialSellerId,
     category,
     sort,
     fileType,
@@ -620,11 +627,13 @@ export default function PublicProductListing({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-bold text-[#101b32]">
-            Marketplace Collection
+            {initialSellerId ? 'Creator Collection' : 'Marketplace Collection'}
           </h2>
 
           <p className="mt-1 text-sm text-slate-500">
-            Discover quality digital resources from independent creators.
+            {initialSellerId
+              ? 'Explore approved digital products from this independent creator.'
+              : 'Discover quality digital resources from independent creators.'}
           </p>
         </div>
 

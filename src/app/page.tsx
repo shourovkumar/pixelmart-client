@@ -2,6 +2,8 @@ import Link from 'next/link';
 
 import HomeProductGrid from '../components/marketplace/home-product-grid';
 import AIProductRecommendations from '../components/marketplace/ai-product-recommendations';
+import HomeCreatorsShowcase from '../components/marketplace/home-creators-showcase';
+import HomeCustomerReviews from '../components/marketplace/home-customer-reviews';
 
 const categories = [
   {
@@ -520,70 +522,11 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Featured Creators */}
-      <section id="creators" className="bg-white py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <SectionHeading
-            eyebrow="Independent creators"
-            title="Discover the people behind the work."
-            description="Meet independent digital creators and explore their creative collections."
-          />
+      {/* Live Creator Showcase */}
+      <HomeCreatorsShowcase />
 
-          <div className="mt-10">
-            <div className="flex flex-col items-center rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center sm:py-16">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-2xl text-teal-700">
-                ✳
-              </div>
-
-              <h3 className="mt-5 text-lg font-bold text-[#101b32]">
-                Creator profiles are coming soon.
-              </h3>
-
-              <p className="mt-2 max-w-md text-sm leading-7 text-slate-500">
-                Approved seller profiles and their published product
-                collections will be showcased here.
-              </p>
-
-              <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-teal-700">
-                More to discover soon
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Customer Reviews */}
-      <section
-        id="customer-reviews"
-        className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8"
-      >
-        <SectionHeading
-          eyebrow="Community feedback"
-          title="Experiences that matter."
-          description="Verified customer feedback will help buyers make informed decisions about digital products."
-        />
-
-        <div className="mt-10">
-          <div className="flex flex-col items-center rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center sm:py-16">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-teal-50 text-2xl text-teal-700">
-              ✳
-            </div>
-
-            <h3 className="mt-5 text-lg font-bold text-[#101b32]">
-              Customer reviews will appear here.
-            </h3>
-
-            <p className="mt-2 max-w-md text-sm leading-7 text-slate-500">
-              Reviews from verified purchasers will be displayed after
-              eligible customers begin purchasing and reviewing products.
-            </p>
-
-            <p className="mt-5 text-xs font-semibold uppercase tracking-wider text-teal-700">
-              More to discover soon
-            </p>
-          </div>
-        </div>
-      </section>
+      {/* Verified Customer Reviews */}
+      <HomeCustomerReviews />
 
       {/* Become a Creator CTA */}
       <section

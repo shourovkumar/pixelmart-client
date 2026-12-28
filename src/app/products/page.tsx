@@ -6,6 +6,7 @@ import PublicProductListing from '../../components/marketplace/public-product-li
 interface ProductsSearchParams {
   search?: string | string[];
   category?: string | string[];
+  sellerId?: string | string[];
 }
 
 interface ProductsPageProps {
@@ -97,6 +98,8 @@ async function ProductsContent({
     getSingleValue(params.category),
   );
 
+  const initialSellerId = getSingleValue(params.sellerId);
+
   return (
     <>
       {/* Marketplace Categories */}
@@ -129,6 +132,7 @@ async function ProductsContent({
         <PublicProductListing
           initialSearch={initialSearch}
           initialCategory={initialCategory}
+          initialSellerId={initialSellerId}
         />
       </section>
     </>
