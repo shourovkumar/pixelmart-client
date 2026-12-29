@@ -52,6 +52,14 @@ interface AdminOverview {
     sellerEarnings: number;
     paidOrders: number;
   }>;
+  monthlyRegistrations: Array<{
+    month: string;
+    registrations: number;
+  }>;
+  categoryDistribution: Array<{
+    category: string;
+    productCount: number;
+  }>;
   bestSellingProducts: Array<{
     productId: string;
     productName: string;
@@ -155,6 +163,45 @@ function buildMonths(overview: AdminOverview) {
       platformCommission: actual?.platformCommission ?? 0,
       sellerEarnings: actual?.sellerEarnings ?? 0,
       paidOrders: actual?.paidOrders ?? 0,
+    };
+  });
+}
+
+function buildRegistrationMonths(overview: AdminOverview) {
+  const from = new Date(overview.monthlyPeriod.from);
+
+  if (Number.isNaN(from.getTime())) {
+    return overview.monthlyRegistrations.map(item => ({
+      ...item,
+      label: monthLabel(item.month),
+    }));
+  }
+
+  const actualMonths = new Map(
+    overview.monthlyRegistrations.map(item => [
+      item.month,
+      item,
+    ]),
+  );
+
+  return Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(
+      Date.UTC(
+        from.getUTCFullYear(),
+        from.getUTCMonth() + index,
+        1,
+      ),
+    );
+
+    const key = date.getUTCFullYear() + '-' +
+      String(date.getUTCMonth() + 1).padStart(2, '0');
+
+    const actual = actualMonths.get(key);
+
+    return {
+      month: key,
+      label: monthLabel(key),
+      registrations: actual?.registrations ?? 0,
     };
   });
 }
@@ -283,6 +330,22 @@ export default function AdminDashboardOverview() {
   const maxRevenue = Math.max(
     1,
     ...chartMonths.map(item => item.grossRevenue),
+  );
+
+  const registrationMonths = overview
+    ? buildRegistrationMonths(overview)
+    : [];
+
+  const maxRegistrations = Math.max(
+    1,
+    ...registrationMonths.map(item => item.registrations),
+  );
+
+  const maxCategoryProducts = Math.max(
+    1,
+    ...(overview?.categoryDistribution.map(
+      item => item.productCount,
+    ) ?? []),
   );
 
   function refresh() {
@@ -474,6 +537,131 @@ export default function AdminDashboardOverview() {
                   </span>
                 </div>
               </div>
+            </section>
+          </div>
+
+          <div className="grid gap-5 xl:grid-cols-2">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <h2 className="text-lg font-bold text-slate-950">
+                User registrations
+              </h2>
+
+              <p className="mt-1 text-sm text-slate-500">
+                New accounts created during the last 12 calendar months
+              </p>
+
+              {registrationMonths.some(item => item.registrations > 0) ? (
+                <>
+                  <div className="mt-7 flex h-48 items-end gap-2 border-b border-slate-200 px-1 sm:gap-3">
+                    {registrationMonths.map(item => {
+                      const height = item.registrations > 0
+                        ? Math.max(
+                            5,
+                            (item.registrations / maxRegistrations) * 100,
+                          )
+                        : 0;
+
+                      return (
+                        <div
+                          key={item.month}
+                          className="flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+                          title={item.label + ': ' + number(item.registrations) + ' registrations'}
+                        >
+                          <span className="mb-2 min-h-4 text-center text-[10px] font-medium text-slate-500">
+                            {item.registrations > 0
+                              ? number(item.registrations)
+                              : ''}
+                          </span>
+
+                          <div className="flex h-[calc(100%-24px)] w-full items-end">
+                            <div
+                              className={
+                                'w-full rounded-t-md ' +
+                                (item.registrations > 0
+                                  ? 'bg-blue-600'
+                                  : 'bg-slate-100')
+                              }
+                              style={{
+                                height: height + '%',
+                                minHeight: item.registrations > 0
+                                  ? '5px'
+                                  : '2px',
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="mt-3 flex gap-2 sm:gap-3">
+                    {registrationMonths.map(item => (
+                      <span
+                        key={item.month}
+                        title={item.label}
+                        className="min-w-0 flex-1 truncate text-center text-[10px] text-slate-500"
+                      >
+                        {item.label}
+                      </span>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <div className="mt-6 flex min-h-48 items-center justify-center rounded-xl bg-slate-50 px-5 text-center">
+                  <p className="text-sm text-slate-500">
+                    No registration activity recorded in this period.
+                  </p>
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <h2 className="text-lg font-bold text-slate-950">
+                Product category distribution
+              </h2>
+
+              <p className="mt-1 text-sm text-slate-500">
+                Approved marketplace products by category
+              </p>
+
+              {overview.categoryDistribution.length > 0 ? (
+                <div className="mt-6 space-y-5">
+                  {overview.categoryDistribution.map(item => (
+                    <div key={item.category}>
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-medium text-slate-700">
+                          {item.category}
+                        </p>
+
+                        <p className="shrink-0 text-sm font-bold tabular-nums text-slate-900">
+                          {number(item.productCount)}
+                        </p>
+                      </div>
+
+                      <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-violet-600 transition-all"
+                          style={{
+                            width:
+                              (item.productCount / maxCategoryProducts) * 100 +
+                              '%',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-6 flex min-h-48 items-center justify-center rounded-xl bg-slate-50 px-5 text-center">
+                  <p className="text-sm text-slate-500">
+                    No approved products are available for category analysis.
+                  </p>
+                </div>
+              )}
+
+              <p className="mt-5 border-t border-slate-100 pt-3 text-[11px] text-slate-400">
+                Pending, rejected and archived products are excluded.
+              </p>
             </section>
           </div>
 

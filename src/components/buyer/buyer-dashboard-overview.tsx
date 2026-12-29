@@ -1,10 +1,13 @@
 import Link from 'next/link';
 
 import BuyerReviewsManagement from './buyer-reviews-management';
+import BuyerDashboardAnalytics from './buyer-dashboard-analytics';
 
 export default function BuyerDashboardOverview() {
   return (
     <section className="space-y-10">
+      <BuyerDashboardAnalytics />
+
       <div>
         <div className="mb-5">
           <h2 className="text-xl font-bold text-slate-900">

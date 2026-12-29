@@ -43,7 +43,18 @@ interface BestSellingProduct {
   netEarnings: number;
 }
 
+interface SellerProductStats {
+  totalProducts: number;
+  pendingProducts: number;
+  approvedProducts: number;
+  rejectedProducts: number;
+  archivedProducts: number;
+  totalReviews: number;
+  averageRating: number;
+}
+
 interface SellerOverview {
+  productStats: SellerProductStats;
   summary: SellerSummary;
   monthly: MonthlySale[];
   bestSellingProducts: BestSellingProduct[];
@@ -448,6 +459,113 @@ export default function SellerSalesDashboard() {
               accent="bg-violet-500"
             />
           </div>
+
+          <section className="grid gap-5 lg:grid-cols-[1.5fr_1fr]">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-950">
+                    Product portfolio
+                  </h2>
+
+                  <p className="mt-1 text-sm text-slate-500">
+                    Current status of your submitted products
+                  </p>
+                </div>
+
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                  {formatNumber(overview.productStats.totalProducts)} total
+                </span>
+              </div>
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  {
+                    label: 'Pending review',
+                    value: overview.productStats.pendingProducts,
+                    tone: 'text-amber-700',
+                    background: 'bg-amber-50',
+                  },
+                  {
+                    label: 'Approved',
+                    value: overview.productStats.approvedProducts,
+                    tone: 'text-emerald-700',
+                    background: 'bg-emerald-50',
+                  },
+                  {
+                    label: 'Rejected',
+                    value: overview.productStats.rejectedProducts,
+                    tone: 'text-red-700',
+                    background: 'bg-red-50',
+                  },
+                  {
+                    label: 'Archived',
+                    value: overview.productStats.archivedProducts,
+                    tone: 'text-slate-700',
+                    background: 'bg-slate-100',
+                  },
+                ].map(item => (
+                  <div
+                    key={item.label}
+                    className={'rounded-xl p-4 ' + item.background}
+                  >
+                    <p className="text-xs font-semibold text-slate-500">
+                      {item.label}
+                    </p>
+
+                    <p className={'mt-2 text-2xl font-bold ' + item.tone}>
+                      {formatNumber(item.value)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-center rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+              <p className="text-sm font-medium text-slate-500">
+                Average product rating
+              </p>
+
+              <div className="mt-3 flex items-end gap-2">
+                <p className="text-4xl font-bold tracking-tight text-slate-950">
+                  {overview.productStats.averageRating.toFixed(1)}
+                </p>
+
+                <p className="pb-1 text-sm font-semibold text-slate-400">
+                  / 5
+                </p>
+              </div>
+
+              <div className="mt-2 text-lg tracking-widest text-amber-500">
+                {'★'.repeat(
+                  Math.max(
+                    0,
+                    Math.min(
+                      5,
+                      Math.round(overview.productStats.averageRating),
+                    ),
+                  ),
+                )}
+                <span className="text-slate-200">
+                  {'★'.repeat(
+                    5 -
+                    Math.max(
+                      0,
+                      Math.min(
+                        5,
+                        Math.round(overview.productStats.averageRating),
+                      ),
+                    ),
+                  )}
+                </span>
+              </div>
+
+              <p className="mt-3 text-xs leading-5 text-slate-500">
+                Calculated across {formatNumber(overview.productStats.totalReviews)}
+                {' '}recorded product reviews using review-weighted ratings.
+              </p>
+            </div>
+          </section>
 
           <div className="grid gap-6 xl:grid-cols-[1.6fr_1fr]">
             <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
